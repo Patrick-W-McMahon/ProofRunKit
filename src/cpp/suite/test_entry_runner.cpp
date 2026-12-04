@@ -6,7 +6,10 @@
 #include <algorithm>
 #include <cctype>
 #include <regex>
+#include <tuple>
 
+#include "cpp/script_host.hpp"
+#include "proofrunkit/prk_sha256.h"
 #include "test_suite.hpp"
 
 namespace prk {
@@ -36,6 +39,8 @@ struct PreparedEntry {
     std::vector<std::string> environment;   ///< NAME=VALUE.
     std::string report_path;                ///< Child JSON report, or "" when not read.
     std::vector<std::string> directories;   ///< Folders to create first (make_dirs).
+    std::vector<std::string> clean_directories; ///< Work folders to clear first.
+    std::vector<ExpectedFile> expected_files; ///< Expanded file expectations.
     std::string skip_reason;                ///< Non-empty: do not run; skip with this reason.
 };
 
@@ -149,11 +154,20 @@ PreparedEntry prepare_entry(const TestEntry& entry, const TestConfig& config, co
     for (const std::string& folder : entry.make_dirs) {
         prepared.directories.push_back(join_suite_path(settings.config_dir, expander.expand(folder), separator));
     }
+    for (const std::string& folder : entry.clean_dirs) {
+        prepared.clean_directories.push_back(join_suite_path(settings.config_dir, expander.expand(folder), separator));
+    }
     add_entry_command_line(entry, config, settings, services, expander, prepared);
     prepared.environment = build_entry_environment(entry, config, expander);
     const std::string cwd = entry.working_directory.empty() ? std::string() : expander.expand(entry.working_directory);
     prepared.working_directory =
         cwd.empty() ? settings.config_dir : join_suite_path(settings.config_dir, cwd, separator);
+    for (const ExpectedFile& check : entry.expected_files) {
+        ExpectedFile expanded = check;
+        expanded.path = expander.expand(check.path);
+        if (!check.equals_file.empty()) expanded.equals_file = expander.expand(check.equals_file);
+        prepared.expected_files.push_back(std::move(expanded));
+    }
     if (!expander.missing.empty()) {
         prepared.skip_reason = "needs ${" + expander.missing + "}";
     }
@@ -164,6 +178,51 @@ PreparedEntry prepare_entry(const TestEntry& entry, const TestConfig& config, co
         prepared.command_line.push_back(prepared.report_path);
     }
     return prepared;
+}
+
+/** @brief Checks output files only after process expectations have passed. */
+std::string check_expected_files(const PreparedEntry& prepared, const SuiteRunSettings& settings,
+                                 const TestSuiteServices& services) {
+    for (const ExpectedFile& check : prepared.expected_files) {
+        if (!is_script_data_path_allowed(check.path) ||
+            (!check.equals_file.empty() && !is_script_data_path_allowed(check.equals_file)))
+            return "file check needs relative paths without '..': " + check.path;
+        const std::string path = join_suite_path(prepared.working_directory, check.path, services.path_separator);
+        const bool exists = services.path_exists && services.path_exists(path);
+        if (exists != check.exists) return std::string("file ") + path + (check.exists ? " is missing" : " exists");
+        if (!check.exists || (check.contains.empty() && check.matches.empty() && check.equals_file.empty() && check.sha256.empty()))
+            continue;
+        const auto content = services.read_file ? services.read_file(path) : std::nullopt;
+        if (!content) return "cannot read file " + path;
+        for (const std::string& text : check.contains)
+            if (content->find(text) == std::string::npos) return "file " + path + " does not contain expected text";
+        try {
+            if (!check.matches.empty() && !std::regex_search(*content, std::regex(check.matches)))
+                return "file " + path + " does not match /" + check.matches + "/";
+        } catch (const std::regex_error&) { return "invalid file matches regular expression"; }
+        if (!check.sha256.empty()) {
+            char hash[PRK_SHA256_HEX_LENGTH + 1];
+            prk_format_sha256_hex(content->data(), content->size(), hash);
+            std::string expected = check.sha256;
+            std::transform(expected.begin(), expected.end(), expected.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (expected != hash) return "file " + path + " has SHA-256 " + hash + ", expected " + expected;
+        }
+        if (!check.equals_file.empty()) {
+            const std::string reference = join_suite_path(settings.config_dir, check.equals_file, services.path_separator);
+            const auto golden = services.read_file ? services.read_file(reference) : std::nullopt;
+            if (!golden) return "cannot read reference file " + reference;
+            std::size_t offset = 0, line = 1;
+            while (offset < content->size() && offset < golden->size() && (*content)[offset] == (*golden)[offset]) {
+                if ((*content)[offset] == '\n') ++line;
+                ++offset;
+            }
+            if (offset != content->size() || offset != golden->size())
+                return "file " + path + " differs from " + reference + " at line " + std::to_string(line) +
+                       ", byte offset " + std::to_string(offset);
+        }
+    }
+    return {};
 }
 
 /** @brief Checks exit code and output; returns "" or why the entry failed. */
@@ -178,8 +237,9 @@ std::string check_entry_result(const TestEntry& entry, const PrkProcessResult& r
         return "exit code " + std::to_string(result.exit_code) + ", expected " +
                std::to_string(entry.expected_exit_code) + describe_output_excerpt(result, 240);
     }
-    const std::string output = std::string(result.standard_output, result.standard_output_length) +
-                               std::string(result.standard_error, result.standard_error_length);
+    const std::string stdout_text(result.standard_output, result.standard_output_length);
+    const std::string stderr_text(result.standard_error, result.standard_error_length);
+    const std::string output = stdout_text + stderr_text;
     try {
         if (!entry.expected_output.empty() && !std::regex_search(output, std::regex(entry.expected_output))) {
             return "output does not match expect_output /" + entry.expected_output + "/" +
@@ -188,8 +248,17 @@ std::string check_entry_result(const TestEntry& entry, const PrkProcessResult& r
         if (!entry.rejected_output.empty() && std::regex_search(output, std::regex(entry.rejected_output))) {
             return "output matches reject_output /" + entry.rejected_output + "/";
         }
+        for (const auto& [key, pattern, stream, should_match] :
+             {std::tuple{"expect_stdout", &entry.expected_stdout, &stdout_text, true},
+              std::tuple{"expect_stderr", &entry.expected_stderr, &stderr_text, true},
+              std::tuple{"reject_stdout", &entry.rejected_stdout, &stdout_text, false},
+              std::tuple{"reject_stderr", &entry.rejected_stderr, &stderr_text, false}}) {
+            if (!pattern->empty() && std::regex_search(*stream, std::regex(*pattern)) != should_match) {
+                return std::string(key) + (should_match ? " did not match /" : " matched /") + *pattern + "/";
+            }
+        }
     } catch (const std::regex_error&) {
-        return "invalid expect_output or reject_output regular expression";
+        return "invalid output regular expression";
     }
     return {};
 }
@@ -245,6 +314,10 @@ std::vector<SuiteTestResult> run_test_entry(const TestEntry& entry, const TestCo
     if (!prepared.skip_reason.empty()) {
         return {SuiteTestResult{entry.name, PRK_OUTCOME_SKIPPED, prepared.skip_reason, 0}};
     }
+    for (const std::string& folder : prepared.clean_directories) {
+        const std::string problem = services.clean_directory ? services.clean_directory(settings.work_dir, folder) : "no cleanup service";
+        if (!problem.empty()) return {SuiteTestResult{entry.name, PRK_OUTCOME_FAILED, "cannot clean " + folder + ": " + problem, 0}};
+    }
     for (const std::string& folder : prepared.directories) {
         const std::string problem = services.make_directories ? services.make_directories(folder) : "no file access";
         if (!problem.empty()) {
@@ -263,6 +336,7 @@ std::vector<SuiteTestResult> run_test_entry(const TestEntry& entry, const TestCo
     problem = check_entry_result(entry, result);
     const std::uint64_t elapsed_ms = result.elapsed_ms;
     prk_release_process_result(&result);
+    if (problem.empty()) problem = check_expected_files(prepared, settings, services);
     std::vector<SuiteTestResult> results;
     if (!prepared.report_path.empty()) {
         std::string report_problem;

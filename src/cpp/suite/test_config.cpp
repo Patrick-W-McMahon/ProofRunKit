@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <initializer_list>
 #include <set>
 
 #include "cpp/update/json_reader.hpp"
@@ -115,12 +116,55 @@ bool read_entry_numbers_and_flags(const JsonValue& object, const std::string& wh
     return true;
 }
 
+/** @brief Validates file expectations without doing IO. */
+bool read_expected_files(const JsonValue& list, const std::string& where, ConfigReader& reader,
+                         std::vector<ExpectedFile>& output) {
+    if (list.kind != JsonValue::Kind::Array) return reader.fail(where, "expected a list");
+    for (std::size_t index = 0; index < list.items.size(); ++index) {
+        const JsonValue& item = list.items[index];
+        const std::string at = where + "[" + std::to_string(index) + "]";
+        if (item.kind != JsonValue::Kind::Object) return reader.fail(at, "expected an object");
+        if (!check_known_keys(item, {"path", "exists", "contains", "matches", "equals_file", "sha256"}, at, reader))
+            return false;
+        ExpectedFile file;
+        const JsonValue* path = item.find_member("path");
+        if (!path || path->kind != JsonValue::Kind::String || path->text.empty())
+            return reader.fail(at + ".path", "expected a non-empty string");
+        file.path = path->text;
+        if (const JsonValue* exists = item.find_member("exists")) {
+            if (exists->kind != JsonValue::Kind::Boolean) return reader.fail(at + ".exists", "expected true or false");
+            file.exists = exists->boolean;
+        }
+        if (const JsonValue* contains = item.find_member("contains")) {
+            if (contains->kind != JsonValue::Kind::Array || !read_string_list(*contains, at + ".contains", reader, file.contains))
+                return reader.fail(at + ".contains", "expected a list of strings");
+        }
+        for (const auto& [key, target] : std::initializer_list<std::pair<const char*, std::string*>>{
+                 {"matches", &file.matches}, {"equals_file", &file.equals_file}, {"sha256", &file.sha256}}) {
+            if (const JsonValue* value = item.find_member(key)) {
+                if (value->kind != JsonValue::Kind::String || value->text.empty())
+                    return reader.fail(at + "." + key, "expected a non-empty string");
+                *target = value->text;
+            }
+        }
+        if (!file.sha256.empty() && (file.sha256.size() != 64 ||
+            !std::all_of(file.sha256.begin(), file.sha256.end(), [](unsigned char c) { return std::isxdigit(c) != 0; })))
+            return reader.fail(at + ".sha256", "expected 64 hexadecimal digits");
+        if (!file.exists && (!file.contains.empty() || !file.matches.empty() || !file.equals_file.empty() || !file.sha256.empty()))
+            return reader.fail(at, "exists: false cannot have content checks");
+        output.push_back(std::move(file));
+    }
+    return true;
+}
+
 /** @brief Reads one entry object of `setup` or `tests`. */
 bool read_entry(const JsonValue& object, const std::string& where, ConfigReader& reader, TestEntry& entry) {
-    static const std::set<std::string_view> kKeys = {"name",        "run",         "command",          "args",
-                                                     "cwd",         "env",         "expect_exit_code", "timeout_ms",
-                                                     "template",    "report",      "expect_output",    "reject_output",
-                                                     "skip_unless", "description", "make_dirs"};
+    static const std::set<std::string_view> kKeys = {
+        "name",          "run",           "command",          "args",
+        "cwd",           "env",           "expect_exit_code", "timeout_ms",
+        "template",      "report",        "expect_output",    "reject_output",
+        "skip_unless",   "description",   "make_dirs",        "expect_stdout",
+                                                     "expect_stderr", "reject_stdout", "reject_stderr", "expect_files", "clean_dirs"};
     if (object.kind != JsonValue::Kind::Object) {
         return reader.fail(where, "expected an object");
     }
@@ -147,6 +191,9 @@ bool read_entry(const JsonValue& object, const std::string& where, ConfigReader&
     const JsonValue* skip_unless = object.find_member("skip_unless");
     const JsonValue* env = object.find_member("env");
     const JsonValue* make_dirs = object.find_member("make_dirs");
+    if (const JsonValue* clean_dirs = object.find_member("clean_dirs")) {
+        if (!read_string_list(*clean_dirs, at + ".clean_dirs", reader, entry.clean_dirs)) return false;
+    }
     if (make_dirs != nullptr && !read_string_list(*make_dirs, at + ".make_dirs", reader, entry.make_dirs)) {
         return false;
     }
@@ -158,6 +205,20 @@ bool read_entry(const JsonValue& object, const std::string& where, ConfigReader&
     entry.working_directory = object.read_string_member("cwd");
     entry.expected_output = object.read_string_member("expect_output");
     entry.rejected_output = object.read_string_member("reject_output");
+    if (const JsonValue* files = object.find_member("expect_files")) {
+        if (!read_expected_files(*files, at + ".expect_files", reader, entry.expected_files)) return false;
+    }
+    for (const auto& [key, target] :
+         std::initializer_list<std::pair<const char*, std::string*>>{{"expect_stdout", &entry.expected_stdout},
+                                                                     {"expect_stderr", &entry.expected_stderr},
+                                                                     {"reject_stdout", &entry.rejected_stdout},
+                                                                     {"reject_stderr", &entry.rejected_stderr}}) {
+        if (const JsonValue* value = object.find_member(key)) {
+            if (value->kind != JsonValue::Kind::String)
+                return reader.fail(at + "." + key, "expected a string");
+            *target = value->text;
+        }
+    }
     return read_entry_numbers_and_flags(object, at, reader, entry);
 }
 

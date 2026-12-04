@@ -21,6 +21,16 @@ namespace prk {
 /** @brief One NAME=VALUE environment setting (VALUE may hold variables). */
 using EnvironmentSetting = std::pair<std::string, std::string>;
 
+/** @brief Checks for one output file after an entry finishes. */
+struct ExpectedFile {
+    std::string path;
+    bool exists = true;
+    std::vector<std::string> contains;
+    std::string matches;
+    std::string equals_file;
+    std::string sha256;
+};
+
 /** @brief One setup step or test entry. */
 struct TestEntry {
     std::string name;                      ///< Unique entry name; prefixes its tests ("<name>/<test>").
@@ -32,11 +42,17 @@ struct TestEntry {
     int expected_exit_code = 0;            ///< `expect_exit_code`.
     std::string expected_output;           ///< `expect_output`: ECMAScript regex that stdout+stderr must match.
     std::string rejected_output;           ///< `reject_output`: regex that stdout+stderr must not match.
+    std::string expected_stdout;           ///< `expect_stdout`: regex searched only in stdout.
+    std::string expected_stderr;           ///< `expect_stderr`: regex searched only in stderr.
+    std::string rejected_stdout;           ///< `reject_stdout`: regex forbidden in stdout.
+    std::string rejected_stderr;           ///< `reject_stderr`: regex forbidden in stderr.
+    std::vector<ExpectedFile> expected_files; ///< `expect_files`: checks after successful process expectations.
     std::uint64_t timeout_ms = 0;          ///< `timeout_ms`; 0 = the defaults.
     bool is_template = false;              ///< `template`: expand `${name}` inside the scripts before running.
     std::optional<bool> is_report_read;    ///< `report`: "json" = read the child's JSON report; unset = auto.
     std::vector<std::string> skip_unless;  ///< `skip_unless`: paths that must exist, else the entry is skipped.
     std::vector<std::string> make_dirs;    ///< `make_dirs`: folders created before the entry starts.
+    std::vector<std::string> clean_dirs;   ///< `clean_dirs`: work folders cleared before the entry starts.
 };
 
 /** @brief One config variable: a single value, or candidate paths of which the first existing one wins. */

@@ -86,6 +86,7 @@
     { "name": "self.process", "run": "tests/lua/self/process_test.lua", "cwd": "${tool_dir}" },
     { "name": "js.process", "run": "tests/js/process_test.js", "cwd": "${tool_dir}" },
     { "name": "self.process_options", "run": "tests/lua/self/process_options_test.lua", "cwd": "${selftest_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
+    { "name": "self.stream_expectations", "command": ["${selftest_dir}/prk_spawn_child${exe}", "exit", "0"], "expect_stdout": "^out", "expect_stderr": "^err", "reject_stdout": "err", "reject_stderr": "out", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "js.process_options", "run": "tests/js/self/process_options_test.js", "cwd": "${selftest_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "self.cli", "run": "tests/js/self/cli_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.reporting_cli", "run": "tests/js/self/reporting_cli_test.js.in", "template": true, "cwd": "${tool_dir}" },

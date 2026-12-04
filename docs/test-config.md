@@ -72,11 +72,15 @@ Test logic stays in Lua and JavaScript test scripts. The configuration only says
 | `env` | Environment for this entry, over `defaults.env`. |
 | `expect_exit_code` | Expected exit code (default 0). |
 | `expect_output` / `reject_output` | ECMAScript regular expressions searched in stdout + stderr. |
+| `expect_stdout` / `reject_stdout` | ECMAScript regular expressions required or forbidden in stdout alone. |
+| `expect_stderr` / `reject_stderr` | ECMAScript regular expressions required or forbidden in stderr alone. |
 | `timeout_ms` | Overrides `defaults.timeout_ms`. |
 | `template` | `true`: expand `${name}` inside the scripts, write them to `${work_dir}/templates/<entry>/` (dropping `.in`), and run those. `$${` stays a literal `${`. |
 | `report` | `"json"`: append `--json-file` and list every test of the child's JSON report in the combined results. `"none"`: one result for the entry. Default: `"json"` for `run` entries that expect exit 0. |
 | `skip_unless` | Path or paths that must exist, otherwise the entry is skipped with a reason. |
 | `make_dirs` | Folder or folders created (with parents) before the entry starts, for example for report files. |
+| `clean_dirs` | Disposable folders to remove and recreate before running the entry. Each must resolve strictly below the suite's `work_dir`; the work directory itself is rejected. |
+| `expect_files` | File assertions applied after the process passes its exit-code and output checks. See below. |
 | `description` | Free text. |
 
 Relative paths in `run`, `command` (when they contain a separator), `cwd`, and `skip_unless` start at the config
@@ -116,3 +120,26 @@ with `needs ${name}`, so `prk test` without `--build-dir` still runs everything 
 3. Replace build-system substitution (`configure_file`, `@VAR@`) with `template: true` and `${var}`.
 4. Turn fixture steps into `setup` entries that write into `${work_dir}`.
 5. Let the old runner call `prk test` once, and keep the old tests until the new run is confirmed equivalent.
+
+## Checking files produced by a command
+
+Use `expect_files` when a process writes a report or other artifact. Each check
+takes a `path` relative to the entry's working directory. A file must exist
+unless `exists` is false. Check text with `contains` or an ECMAScript regex
+with `matches`, compare exact bytes with `equals_file` (relative to the config
+folder), or check a SHA-256 digest with `sha256`. Paths must be relative and
+may not contain parent traversal. An exact comparison reports the first
+differing line and byte offset.
+
+```json
+{
+  "clean_dirs": ["${work_dir}/reports"],
+  "expect_files": [
+    {"path": "report.json", "contains": ["\"failed\": 0"]},
+    {"path": "unexpected.txt", "exists": false}
+  ]
+}
+```
+
+In that example, set the entry's `cwd` to `${work_dir}/reports`. Only put
+disposable test outputs there; `clean_dirs` removes existing contents.

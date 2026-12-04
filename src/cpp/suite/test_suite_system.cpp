@@ -69,6 +69,31 @@ std::string make_folders(const std::string& path) {
     return error ? error.message() : std::string();
 }
 
+/** @brief Remove only a resolved, strict descendant of the work directory, then recreate it. */
+std::string clean_work_folder(const std::string& root, const std::string& path) {
+    if (root.empty() || path.empty()) return "empty cleanup path";
+    std::error_code error;
+    const auto root_path = std::filesystem::weakly_canonical(make_file_path(root), error);
+    if (error) return error.message();
+    const auto target_path = std::filesystem::weakly_canonical(make_file_path(path), error);
+    if (error) return error.message();
+    const auto relative = std::filesystem::relative(target_path, root_path, error);
+    if (error || relative.empty() || relative == "." || relative.is_absolute()) return "must be inside the work directory";
+    for (const auto& part : relative) {
+        if (part == "..") return "must be inside the work directory";
+    }
+    const auto input = make_file_path(path);
+    const auto status = std::filesystem::symlink_status(input, error);
+    if (error && error != std::errc::no_such_file_or_directory) return error.message();
+    error.clear();
+    if (std::filesystem::is_symlink(status)) return "cleanup target is a symbolic link";
+    if (std::filesystem::exists(status) && !std::filesystem::is_directory(status)) return "cleanup target is not a directory";
+    std::filesystem::remove_all(input, error);
+    if (error) return error.message();
+    std::filesystem::create_directories(input, error);
+    return error ? error.message() : std::string();
+}
+
 /** @brief Tells whether a file or folder exists. */
 bool does_path_exist(const std::string& path) {
     std::error_code error;
@@ -116,6 +141,7 @@ TestSuiteServices make_system_test_suite_services() {
     services.read_file = &read_whole_file;
     services.write_file = &write_whole_file;
     services.make_directories = &make_folders;
+    services.clean_directory = &clean_work_folder;
     services.path_exists = &does_path_exist;
     services.find_own_executable = &find_running_executable;
     services.make_absolute_path = &make_absolute_normal_path;

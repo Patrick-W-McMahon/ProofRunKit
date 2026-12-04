@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "variables": {
+    "runner_path": [
+      "${no_such}/proofrunkit",
+      "${prk}"
+    ],
+    "nested": "${runner_path}",
+    "loop1": "${loop2}",
+    "loop2": "${loop1}",
+    "over": "config"
+  },
+  "tests": [
+    {
+      "name": "nested_fallback_path_runs",
+      "command": [
+        "${nested}",
+        "--version"
+      ],
+      "expect_stdout": "ProofRunKit"
+    },
+    {
+      "name": "literal_dollar_and_override",
+      "command": [
+        "cmake",
+        "-E",
+        "echo",
+        "$${literal}",
+        "${over}"
+      ],
+      "expect_stdout": "^\\$\\{literal\\} cli\\r?\\n$"
+    },
+    {
+      "name": "cycle_is_skipped",
+      "command": [
+        "${loop1}",
+        "--version"
+      ]
+    },
+    {
+      "name": "unset_is_skipped",
+      "command": [
+        "${unset}",
+        "--version"
+      ]
+    },
+    {
+      "name": "malformed_is_skipped",
+      "command": [
+        "${a",
+        "--version"
+      ]
+    }
+  ]
+}

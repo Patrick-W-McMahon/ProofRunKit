@@ -1,6 +1,6 @@
 # ProofRunKit: a single, stable test executable with a C/C++ core and Assembly hot paths.
-# Windows (MSVC, x64) is the first supported build and test host. Linux and macOS configure/build
-# paths exist for future updates but are untested (#34, #35).
+# Windows (MSVC) is the first supported host. Linux x86-64 Debug and Release have been tested (#34);
+# the macOS presets remain unverified (#35).
 cmake_minimum_required(VERSION 3.21)
 
 project(ProofRunKit

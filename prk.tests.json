@@ -95,6 +95,13 @@
     { "name": "cpp.selftest", "description": "Internal-only C/C++ cases (docs/self-hosting.md, #84), reported one by one through prk.",
       "command": "${selftest_dir}/proofrunkit_selftest${exe}", "cwd": "${selftest_dir}", "report": "json", "timeout_ms": 900000,
       "skip_unless": "${selftest_dir}/proofrunkit_selftest${exe}" },
+    { "name": "native.sample", "command": ["${selftest_dir}/prk_native_sample${exe}", "--filter", "native_ok"], "report": "json", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
+    { "name": "native.cpp", "command": ["${selftest_dir}/prk_native_sample_cpp${exe}", "--filter", "native_ok"], "report": "json", "skip_unless": "${selftest_dir}/prk_native_sample_cpp${exe}" },
+    { "name": "native.expected_failure", "command": ["${selftest_dir}/prk_native_sample${exe}", "--filter", "native_failure"], "expect_exit_code": 1, "expect_output": "native_failure", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
+    { "name": "native.list_filtered", "command": ["${selftest_dir}/prk_native_sample${exe}", "--list", "--filter", "native_failure"], "expect_output": "^native_failure[\\r\\n]+$", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
+    { "name": "native.invalid_option", "command": ["${selftest_dir}/prk_native_sample${exe}", "--unknown"], "expect_exit_code": 2, "expect_output": "unknown option", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
+    { "name": "native.report_error", "command": ["${selftest_dir}/prk_native_sample${exe}", "--filter", "native_ok_pass", "--json-file", "${selftest_dir}/prk_native_sample${exe}/result.json"], "expect_exit_code": 5, "expect_output": "cannot write report", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
+    { "name": "native.failure_report", "run": "tests/js/self/native_protocol_test.js.in", "template": true, "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
     { "name": "js.assemble", "run": "tests/js/assemble_test.js.in", "template": true, "cwd": "${work_dir}/assemble-js", "make_dirs": "${work_dir}/assemble-js" }
   ]
 }

@@ -89,6 +89,7 @@
     { "name": "self.stream_expectations", "command": ["${selftest_dir}/prk_spawn_child${exe}", "exit", "0"], "expect_stdout": "^out", "expect_stderr": "^err", "reject_stdout": "err", "reject_stderr": "out", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "js.process_options", "run": "tests/js/self/process_options_test.js", "cwd": "${selftest_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "self.cli", "run": "tests/js/self/cli_test.js.in", "template": true, "cwd": "${tool_dir}" },
+    { "name": "self.budget_recovery", "run": "tests/js/self/budget_recovery_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.file_expectations", "run": "tests/js/self/file_expectations_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "reports.contract_passing",
       "command": ["${prk_under_test}","run","--json-file","pass.json","--junit-file","pass.xml"],

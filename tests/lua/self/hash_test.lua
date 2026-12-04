@@ -1,0 +1,21 @@
+prk.add_test("hash.lua", function()
+    local expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    prk.expect_equal(prk.sha256("abc"), expected)
+    prk.expect_equal(prk.sha256_file("tests/fixtures/hash-abc.txt"), expected)
+    prk.expect_equal(prk.sha256(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    prk.expect_equal(pcall(prk.sha256_file, "../outside"), false)
+    prk.expect_equal(#prk.sha256_file("third_party/quickjs-ng-0.18.0/quickjs.c"), 64)
+    prk.expect_equal(pcall(prk.read_text_file, "third_party/quickjs-ng-0.18.0/quickjs.c"), false)
+end)
+
+prk.add_test("compare.lua", function()
+    local path = "tests/fixtures/hash-abc.txt"
+    prk.expect_files_equal(path, path)
+    prk.expect_matches_golden("abc", path)
+    prk.expect_error(function() prk.expect_matches_golden("abx", path) end, "line 1, byte offset 2")
+    prk.expect_error(function() prk.expect_matches_golden("ab", path) end, "byte offset 2")
+    prk.expect_error(function() prk.expect_files_equal(path, "../outside") end, "access denied")
+    prk.expect_error(function() prk.expect_files_equal(path, "tests/fixtures/compare-utf8.txt") end, "byte offset 0")
+    prk.expect_error(function() prk.expect_matches_golden("first\ncafx\n", "tests/fixtures/compare-utf8.txt") end, "line 2, byte offset 9")
+    prk.expect_error(function() prk.expect_matches_golden("abc", "tests/fixtures/missing.txt") end, "not found")
+end)

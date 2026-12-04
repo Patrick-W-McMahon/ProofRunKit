@@ -60,6 +60,18 @@ void test_script_host_applies_policy_and_contains_exceptions(PrkTestContext* con
     PRK_EXPECT(c_host.read_file(c_host.host_state, "a.txt", &receive_into_string, &bytes) == PRK_FILE_ACCESS_OK);
     PRK_EXPECT(bytes == "bytes");
     PRK_EXPECT(c_host.read_file(c_host.host_state, "/abs", &receive_into_string, &bytes) == PRK_FILE_ACCESS_DENIED);
+    services.stream_file = [](const std::string&, PrkReceiveFileBytes receive, void* sink) {
+        receive(sink, "first", 5);
+        receive(sink, "second", 6);
+        return PRK_FILE_ACCESS_OK;
+    };
+    ScriptHost streaming_host(services, printed);
+    const PrkScriptHost streaming = streaming_host.make_c_host();
+    bytes.clear();
+    PRK_EXPECT(streaming.read_file(streaming.host_state, "a.txt", &receive_into_string, &bytes) == PRK_FILE_ACCESS_OK);
+    PRK_EXPECT(bytes == "firstsecond");
+    PRK_EXPECT(streaming.read_file(streaming.host_state, "../a.txt", &receive_into_string, &bytes) ==
+               PRK_FILE_ACCESS_DENIED);
     ScriptHost bare(ScriptHostServices{}, printed);
     const PrkScriptHost bare_host = bare.make_c_host();
     PRK_EXPECT(bare_host.write_text != nullptr && bare_host.read_monotonic_milliseconds == nullptr);

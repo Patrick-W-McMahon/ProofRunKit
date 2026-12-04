@@ -38,7 +38,7 @@ A single high-performance test executable, compiled once. Tests change; the bina
 
 **[⬇ Install ProofRunKit](INSTALL.md)**: Windows x64 MSI (v0.1.1). Other platforms are coming soon.
 
-**Status: pre-alpha.** The core executable, Assembly hot paths, Windows x64 and x86 builds with a self-test, both Windows MSI installers, the `prk` command, and sandboxed Lua 5.4 and JavaScript (QuickJS-ng) test scripts are in the tree. Language drivers are next. Features below are marked Done, In progress, or Planned; see the [open issues](https://github.com/Patrick-W-McMahon/ProofRunKit/issues).
+**Status: pre-alpha.** The core executable, Assembly hot paths, Windows x64 and x86 builds with a self-test, both Windows MSI installers, the `prk` command, and sandboxed Lua 5.4 and JavaScript (QuickJS-ng) test scripts are in the tree. C/C++ and Assembly drivers are also available; further language drivers are planned. Features below are marked Done, In progress, or Planned; see the [open issues](https://github.com/Patrick-W-McMahon/ProofRunKit/issues).
 
 ## Install
 
@@ -73,7 +73,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 - [x] Process-spawn and sandbox layer on Windows ([#13](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/13)) — Done ([docs/process-spawn.md](docs/process-spawn.md))
 - [x] `prk test`: a checked-in `prk.tests.json` runs a whole project's tests with one combined summary and report ([#82](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/82)) — Done ([docs/test-config.md](docs/test-config.md))
 - [x] Windows build and `proofrunkit_selftest` via CTest ([#23](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/23)) — Done
-- [x] ProofRunKit tests itself with `prk test`; the C++ self-test keeps only internal cases and runs inside it ([#55](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/55), [#96](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/96)) — Done ([docs/self-hosting.md](docs/self-hosting.md))
+- [ ] ProofRunKit tests itself with `prk test`; the C++ self-test runs alongside the script tests ([#55](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/55), [#96](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/96)) — In progress ([docs/self-hosting.md](docs/self-hosting.md))
 
 ### Test authoring (Lua 5.4 and QuickJS-ng)
 
@@ -83,12 +83,12 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 
 ### Compiled-language drivers
 
-- [ ] C and C++ via gcc, clang, and MSVC `cl` ([#14](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/14)) — Done (`prk.compile`: gcc, clang, and `cl` from PATH or vswhere/vcvarsall; executables, objects, static and shared libraries; parsed diagnostics; [docs/c-cpp-driver.md](docs/c-cpp-driver.md))
+- [x] C and C++ via gcc, clang, and MSVC `cl` ([#14](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/14)) — Done (`prk.compile`: gcc, clang, and `cl` from PATH or vswhere/vcvarsall; executables, objects, static and shared libraries; parsed diagnostics; [docs/c-cpp-driver.md](docs/c-cpp-driver.md))
 - [ ] C# via `dotnet` ([#15](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/15)) — Planned
 - [ ] Java via `javac` and `java` (JDK discovery) ([#44](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/44)) — Planned
 - [ ] Rust via `rustc` and `cargo` ([#45](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/45)) — Planned
 - [ ] Go via `go build` and `go test` ([#46](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/46)) — Planned
-- [ ] Assembly: assemble, link, execute, and check exit code and output, with `ml64` / `ml` on Windows and GAS or NASM elsewhere ([#16](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/16)) — Done (`prk.assemble`: MASM from PATH or vswhere/vcvarsall, GAS, NASM; parsed diagnostics; link with `prk.compile`; [docs/asm-driver.md](docs/asm-driver.md))
+- [x] Assembly: assemble, link, execute, and check exit code and output, with `ml64` / `ml` on Windows and GAS or NASM elsewhere ([#16](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/16)) — Done (`prk.assemble`: MASM from PATH or vswhere/vcvarsall, GAS, NASM; parsed diagnostics; link with `prk.compile`; [docs/asm-driver.md](docs/asm-driver.md))
 
 ### Script runtimes
 
@@ -147,13 +147,13 @@ Kit-authored tests are ordinary Lua or JavaScript files on disk. The compiled `p
   <img src="docs/assets/diagram-test-flow.svg" alt="Planned flow: authors write Lua or JavaScript tests, the single proofrunkit.exe loads and runs them, and results are reported. The executable does not change when tests change." width="100%">
 </p>
 
-The planned binary contains a C/C++ core (CLI, test registry and runner, process spawn, fixtures, timing), the two embedded interpreters, Assembly hot paths with a mandatory portable C fallback selected by CMake, and reporters. User tests are not compiled into that binary.
+The binary contains a C/C++ core (CLI, test registry and runner, process spawn, fixtures, timing), the two embedded interpreters, Assembly hot paths with a mandatory portable C fallback selected by CMake, and reporters. User tests are not compiled into that binary.
 
 <p align="center">
   <img src="docs/assets/diagram-architecture.svg" alt="Planned compiled core: CLI, test registry and runner, reporters, embedded Lua 5.4 and QuickJS-ng, a C/C++ core, and Assembly hot paths with a portable C fallback selected by CMake." width="100%">
 </p>
 
-ProofRunKit is not an in-process compiler. For compiled languages it shells out to a real toolchain, captures diagnostics, exit codes, and output files, then launches the produced binary (or test runner) to check behavior. Script and TypeScript suites that already use Node.js, `tsc`, or Python are invoked the same way.
+ProofRunKit is not an in-process compiler. For compiled languages it shells out to a real toolchain, captures diagnostics, exit codes, and output files, then launches the produced binary (or test runner) to check behavior. Support for invoking existing Node.js, TypeScript, and Python suites is planned.
 
 <p align="center">
   <img src="docs/assets/diagram-hybrid-execution.svg" alt="Planned hybrid execution: compiled languages shell out to gcc, clang, MSVC cl, dotnet, javac, rustc, cargo, go, or assemblers; diagnostics, exit codes, and outputs are captured, then produced binaries are run. Script suites run on node, tsc, or python." width="100%">
@@ -175,7 +175,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | Python | Run files and wrap pytest | System Python, pytest | Planned ([#17](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/17)) |
 | HTML and CSS | Validation and structure checks; browser-driven checks later | Static checkers; Chrome | Planned ([#19](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/19), [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) |
 
-Lua test scripts run today; the compiler drivers and other runtimes are not implemented yet.
+Lua and JavaScript test scripts and the C/C++ and Assembly drivers are available today; other runtimes and drivers are planned.
 
 ## Platform support
 

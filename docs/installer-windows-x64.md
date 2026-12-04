@@ -165,6 +165,17 @@ checksum. See [update.md](update.md#publishing-a-release-what-prk--update-needs)
 
 ## Verifying without installing
 
+After building, the project suite can run the verifier too:
+
+```powershell
+prk test --build-dir build\windows-msvc-x64-release --filter installer.
+```
+
+The entries skip when their MSI is absent. `msi_version` in `prk.tests.json` must
+track the CMake project version; override it with `--var msi_version=VERSION`, or
+pass a specific package with `--var msi_x64=C:/path/to/package.msi`. The verifier
+uses Windows Installer and requires Windows.
+
 ```powershell
 .\installer\verify-msi-x64.ps1
 .\installer\verify-msi-x64.ps1 -MsiPath path\to\ProofRunKit-0.1.1-win-x64.msi

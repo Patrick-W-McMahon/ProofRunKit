@@ -40,7 +40,15 @@ static PrkScriptCallResult prk_call_lua_function(void* engine, PrkScriptFunction
     const int status = lua_pcall(state, 0, 0, top + 1);
     script->is_running_test = 0;
     PrkScriptCallResult result = PRK_SCRIPT_CALL_OK;
-    if (status != LUA_OK) {
+    if (script->instructions_used > script->instruction_limit) {
+        (void)snprintf(out_message, message_capacity, "instruction limit of %llu instructions exceeded",
+                       (unsigned long long)script->instruction_limit);
+        result = PRK_SCRIPT_CALL_FAILED;
+    } else if (script->is_past_deadline) {
+        (void)snprintf(out_message, message_capacity, "timeout of %llu ms exceeded",
+                       (unsigned long long)script->timeout_ms);
+        result = PRK_SCRIPT_CALL_FAILED;
+    } else if (status != LUA_OK) {
         const int is_skip = status != LUA_ERRMEM && prk_is_lua_error_object(state, -1, PRK_LUA_SKIP_TYPE);
         result = is_skip ? PRK_SCRIPT_CALL_SKIPPED : PRK_SCRIPT_CALL_FAILED;
         prk_describe_lua_error(script, status, out_message, message_capacity);
@@ -121,8 +129,12 @@ static int prk_run_lua_chunk(PrkLuaScript* script) {
     lua_pushcfunction(state, &prk_add_lua_error_traceback);
     lua_insert(state, chunk_index);
     prk_reset_lua_instruction_budget(script);
-    const int status = lua_pcall(state, 0, 0, chunk_index);
+    int status = lua_pcall(state, 0, 0, chunk_index);
     lua_remove(state, chunk_index);
+    if (status == LUA_OK && script->instructions_used > script->instruction_limit) {
+        lua_pushfstring(state, "instruction limit of %I instructions exceeded", (lua_Integer)script->instruction_limit);
+        status = LUA_ERRRUN;
+    }
     return status;
 }
 

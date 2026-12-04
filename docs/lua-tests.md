@@ -108,6 +108,8 @@ test, and the report includes the message and a stack traceback.
 | `prk.measure_elapsed_ms(action, ...)` | Calls `action(...)` and returns the elapsed milliseconds. |
 | `prk.is_file_present(path)` | `true` when `path` is an existing regular file. |
 | `prk.read_text_file(path)` | The whole file as a string (bytes unchanged). The file must fit in the script's memory limit. |
+| `prk.sha256(text)` / `prk.sha256_file(path)` | Lowercase SHA-256 of string bytes or file bytes. File hashing streams through the host and follows the same path policy. |
+| `prk.expect_files_equal(a, b)` / `prk.expect_matches_golden(text, path)` | Compare bytes and fail at the first differing line and zero-based byte offset. File paths follow the same policy. The first file in a file-to-file comparison must fit within the remaining script memory limit. |
 
 File access is read-only and limited to relative paths inside the working directory: absolute paths, drive letters,
 `:` (alternate data streams), and `..` components are refused with `access denied`. Symbolic links are not resolved,
@@ -225,6 +227,10 @@ boundary for hostile code (see [DISCLAIMER.md](../DISCLAIMER.md)).
 | Time | Optional per-test wall-clock timeout (`timeout_ms` or `--timeout`), checked every 1000 instructions. |
 | Files | Read-only, relative paths inside the working directory, through `prk.is_file_present` and `prk.read_text_file` only. |
 | Processes | Only through `prk.run_process`, which the ProofRunKit front end grants. Programs run with the user's rights and are not sandboxed; they are always time-limited and killed with their children at the limit. |
+
+Use `prk run --memory-limit-mb N --instruction-limit N tests/example.lua` to tighten these limits per script.
+Memory is in MiB (1–64); the instruction budget is 1–200,000,000. Zero, invalid values, and values above the
+defaults are usage errors. The limits apply to loading and running scripts, including `prk list`.
 
 Long-running work inside a single standard-library C function (for example one enormous `string.rep`) is bounded by
 the memory limit rather than the instruction budget or the timeout, because both are checked between VM instructions.

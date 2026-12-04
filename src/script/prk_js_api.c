@@ -11,10 +11,13 @@
  * Size: over the 400-line review mark because about 180 lines are the JavaScript prelude, a data table
  * kept beside the C functions it calls.
  */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "prk_js_internal.h"
+#include "prk_script_compare.h"
+#include "prk_script_hash.h"
 
 /** @brief Most tags one test or suite may carry. */
 #define PRK_JS_MAX_TAGS 32
@@ -319,6 +322,97 @@ static JSValue prk_js_is_file_present(JSContext* context, JSValueConst this_valu
 }
 
 /** @brief Bytes collected from the host for prk.readTextFile. */
+static JSValue prk_js_sha256(JSContext* context, JSValueConst this_value, int argc, JSValueConst* argv) {
+    (void)this_value;
+    if (argc < 1 || !JS_IsString(argv[0]))
+        return JS_ThrowTypeError(context, "prk.sha256(text) needs a string");
+    size_t length = 0;
+    const char* text = JS_ToCStringLen(context, &length, argv[0]);
+    if (text == NULL)
+        return JS_EXCEPTION;
+    char hex[PRK_SHA256_HEX_LENGTH + 1];
+    prk_format_sha256_hex(text, length, hex);
+    JS_FreeCString(context, text);
+    return JS_NewString(context, hex);
+}
+
+static JSValue prk_js_sha256_file(JSContext* context, JSValueConst this_value, int argc, JSValueConst* argv) {
+    (void)this_value;
+    const PrkJsScript* script = prk_find_js_script(context);
+    if (script->host.read_file == NULL)
+        return JS_ThrowTypeError(context, "prk.sha256File: file access is not available in this host");
+    if (argc < 1 || !JS_IsString(argv[0]))
+        return JS_ThrowTypeError(context, "prk.sha256File(path) needs a path string");
+    size_t path_length = 0;
+    const char* path = JS_ToCStringLen(context, &path_length, argv[0]);
+    if (path == NULL)
+        return JS_EXCEPTION;
+    if (memchr(path, '\0', path_length) != NULL) {
+        JS_FreeCString(context, path);
+        return JS_ThrowTypeError(context, "prk.sha256File: path contains NUL");
+    }
+    PrkSha256 hash;
+    prk_start_sha256(&hash);
+    const PrkFileAccessStatus status =
+        script->host.read_file(script->host.host_state, path, prk_script_hash_receive, &hash);
+    if (status != PRK_FILE_ACCESS_OK) {
+        JSValue error = prk_throw_js_file_error(context, "prk.sha256File", path, status);
+        JS_FreeCString(context, path);
+        return error;
+    }
+    JS_FreeCString(context, path);
+    char hex[PRK_SHA256_HEX_LENGTH + 1];
+    prk_script_hash_finish(&hash, hex);
+    return JS_NewString(context, hex);
+}
+
+static JSValue prk_js_compare(JSContext* context, JSValueConst this_value, int argc, JSValueConst* argv) {
+    (void)this_value;
+    const PrkJsScript* script = prk_find_js_script(context);
+    if (!script->host.read_file)
+        return JS_ThrowTypeError(context, "file access is not available in this host");
+    if (argc < 3 || !JS_IsString(argv[0]) || !JS_IsString(argv[1]))
+        return JS_ThrowTypeError(context, "comparison needs two strings");
+    const int files = JS_ToBool(context, argv[2]);
+    size_t first_length = 0, path_length = 0;
+    const char* first = JS_ToCStringLen(context, &first_length, argv[0]);
+    if (!first)
+        return JS_EXCEPTION;
+    const char* path = JS_ToCStringLen(context, &path_length, argv[1]);
+    if (!path) {
+        JS_FreeCString(context, first);
+        return JS_EXCEPTION;
+    }
+    JSValue result = JS_NULL;
+    const size_t in_use = prk_get_js_script_memory_in_use(script);
+    PrkCompareBuffer buffer = {NULL, 0, 0, script->memory_limit > in_use ? script->memory_limit - in_use : 0, 0};
+    PrkFileAccessStatus status = PRK_FILE_ACCESS_OK;
+    if (memchr(path, '\0', path_length) || (files && memchr(first, '\0', first_length))) {
+        result = JS_ThrowTypeError(context, "path contains NUL");
+    } else if (files && (status = script->host.read_file(script->host.host_state, first, prk_compare_collect,
+                                                         &buffer)) != PRK_FILE_ACCESS_OK) {
+        result = prk_throw_js_file_error(context, "compare", first, status);
+    } else if (buffer.failed) {
+        result = JS_ThrowTypeError(context, "file exceeds script memory limit");
+    } else {
+        PrkCompareState comparison;
+        status = prk_compare_file(&script->host, path, files ? buffer.bytes : first, files ? buffer.size : first_length,
+                                  &comparison);
+        if (status != PRK_FILE_ACCESS_OK)
+            result = prk_throw_js_file_error(context, "compare", path, status);
+        else if (comparison.differs) {
+            char message[128];
+            (void)snprintf(message, sizeof message, "files differ at line %zu, byte offset %zu",
+                           comparison.difference_line, comparison.difference_offset);
+            result = JS_NewString(context, message);
+        }
+    }
+    free(buffer.bytes);
+    JS_FreeCString(context, path);
+    JS_FreeCString(context, first);
+    return result;
+}
+
 typedef struct PrkJsFileBuffer {
     char* data;
     size_t length;
@@ -538,6 +632,9 @@ static const char* const prk_js_prelude[] = {
     "  if (!prk.readTextFile(path).includes(text)) fail(detail(message, 'text not found', 'expected file ' +\n"
     "    show(path) + ' to contain ' + show(text)));\n"
     "};\n"
+    "prk.expectFilesEqual = function expectFilesEqual(a, b) { const d = prk._compare(a, b, true); if (d) fail(d); };\n"
+    "prk.expectMatchesGolden = function expectMatchesGolden(text, path) { const d = prk._compare(text, path, false); "
+    "if (d) fail(d); };\n"
     "function describeProcess(result) {\n"
     "  let text;\n"
     "  if (result.outcome === 'exited') text = 'exit code ' + result.exitCode;\n"
@@ -595,6 +692,9 @@ static const JSCFunctionListEntry prk_js_api_functions[] = {
     JS_CFUNC_DEF("readClockMs", 0, prk_js_read_clock_ms),
     JS_CFUNC_DEF("isFilePresent", 1, prk_js_is_file_present),
     JS_CFUNC_DEF("readTextFile", 1, prk_js_read_text_file),
+    JS_CFUNC_DEF("sha256", 1, prk_js_sha256),
+    JS_CFUNC_DEF("sha256File", 1, prk_js_sha256_file),
+    JS_CFUNC_DEF("_compare", 3, prk_js_compare),
 };
 
 /** @brief Runs the prelude with @p prk. @return 0, or -1 with an exception pending. */

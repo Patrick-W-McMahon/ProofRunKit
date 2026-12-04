@@ -42,7 +42,7 @@ ScriptHostServices make_disk_script_host_services() {
                                                                                     : PRK_FILE_ACCESS_NOT_FOUND;
     };
     services.process_runner = prk_get_system_process_runner();
-    services.read_file = [](const std::string& path, std::string& out_bytes) {
+    services.stream_file = [](const std::string& path, PrkReceiveFileBytes receive, void* sink) {
         std::error_code error;
         if (!std::filesystem::is_regular_file(std::filesystem::path(path), error)) {
             return PRK_FILE_ACCESS_NOT_FOUND;
@@ -51,13 +51,11 @@ ScriptHostServices make_disk_script_host_services() {
         if (!file) {
             return PRK_FILE_ACCESS_READ_ERROR;
         }
-        std::ostringstream bytes;
-        bytes << file.rdbuf();
-        if (file.bad()) {
-            return PRK_FILE_ACCESS_READ_ERROR;
+        char bytes[16384];
+        while (file.read(bytes, sizeof bytes) || file.gcount() > 0) {
+            receive(sink, bytes, static_cast<std::size_t>(file.gcount()));
         }
-        out_bytes = bytes.str();
-        return PRK_FILE_ACCESS_OK;
+        return file.bad() ? PRK_FILE_ACCESS_READ_ERROR : PRK_FILE_ACCESS_OK;
     };
     return services;
 }
@@ -73,7 +71,7 @@ PrkScriptHost ScriptHost::make_c_host() {
     return PrkScriptHost{&ScriptHost::write_text,
                          services_.read_monotonic_milliseconds ? &ScriptHost::read_monotonic_milliseconds : nullptr,
                          services_.find_file ? &ScriptHost::find_file : nullptr,
-                         services_.read_file ? &ScriptHost::read_file : nullptr,
+                         services_.read_file || services_.stream_file ? &ScriptHost::read_file : nullptr,
                          this,
                          services_.process_runner,
                          &msvc_toolchain_};
@@ -112,8 +110,12 @@ PrkFileAccessStatus ScriptHost::read_file(void* host_state, const char* path, Pr
         return PRK_FILE_ACCESS_DENIED;
     }
     try {
+        const auto& services = static_cast<ScriptHost*>(host_state)->services_;
+        if (services.stream_file) {
+            return services.stream_file(path, receive_bytes, sink);
+        }
         std::string bytes;
-        const PrkFileAccessStatus status = static_cast<ScriptHost*>(host_state)->services_.read_file(path, bytes);
+        const PrkFileAccessStatus status = services.read_file(path, bytes);
         if (status == PRK_FILE_ACCESS_OK) {
             receive_bytes(sink, bytes.data(), bytes.size());
         }

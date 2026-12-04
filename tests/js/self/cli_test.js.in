@@ -33,7 +33,7 @@ prk.describe('cli', () => {
             [['help', 'bogus'], "unknown command 'bogus'"],
             [['version', 'x'], 'version takes only -offline'],
             [['-update', '-force'], "unknown update option '-force'"],
-            [['--tag', 'x'], '--tag, --exclude-tag, and --timeout apply only to test scripts'],
+            [['--tag', 'x'], '--tag, --exclude-tag, --timeout, --memory-limit-mb, and --instruction-limit apply only to test scripts'],
             [['list', '--json-file', 'x.json'], 'apply to runs, not listings'],
         ];
         for (const [args, message] of cases) {

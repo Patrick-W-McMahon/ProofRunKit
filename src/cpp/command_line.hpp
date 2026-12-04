@@ -47,6 +47,8 @@ struct CommandLineOptions {
     std::vector<std::string> include_tags;               ///< --tag TAG (repeatable): script tests with any of these
     std::vector<std::string> exclude_tags;               ///< --exclude-tag TAG (repeatable): never these tags
     std::uint64_t default_timeout_ms = 0;                ///< --timeout MS: per-test default for scripts; 0 = none
+    std::uint64_t memory_limit_mb = 0;                   ///< Script memory limit in MiB; 0 = default.
+    std::uint64_t instruction_limit = 0;                 ///< Script instruction budget; 0 = default.
     bool is_offline = false;             ///< -offline / --offline: `version` does not look up the latest release (#75)
     bool is_update_check_only = false;   ///< -update -check / --check: report only (#75)
     bool is_update_assumed_yes = false;  ///< -update -yes / --yes: install without asking (#75)

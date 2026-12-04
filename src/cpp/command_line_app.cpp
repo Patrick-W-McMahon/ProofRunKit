@@ -105,8 +105,10 @@ int list_or_run_script_tests(std::string_view program_name, const CommandLineOpt
     }
     const PrkScriptRunSettings settings{options.name_filter.c_str(), include_tags.data(), include_tags.size(),
                                         exclude_tags.data(),         exclude_tags.size(), options.default_timeout_ms};
+    const PrkScriptLimits limits{static_cast<std::size_t>(options.memory_limit_mb * 1024 * 1024),
+                                 options.instruction_limit};
     const LoadedTestScripts loaded =
-        load_test_scripts(options.script_paths, environment.read_script_file, c_host, &settings, nullptr);
+        load_test_scripts(options.script_paths, environment.read_script_file, c_host, &settings, &limits);
     const int problem_exit_code = report_script_problems(program_name, loaded, environment.errors);
     if (problem_exit_code >= 0) {
         return problem_exit_code;
@@ -210,8 +212,10 @@ int run_command_line(std::string_view program_name, std::span<const std::string_
     if (!options.script_paths.empty()) {
         return list_or_run_script_tests(program_name, options, environment);
     }
-    if (!options.include_tags.empty() || !options.exclude_tags.empty() || options.default_timeout_ms != 0) {
-        environment.errors << program_name << ": --tag, --exclude-tag, and --timeout apply only to test scripts\n";
+    if (!options.include_tags.empty() || !options.exclude_tags.empty() || options.default_timeout_ms != 0 ||
+        options.memory_limit_mb != 0 || options.instruction_limit != 0) {
+        environment.errors << program_name << ": --tag, --exclude-tag, --timeout, --memory-limit-mb, and "
+                           << "--instruction-limit apply only to test scripts\n";
         return kExitUsageError;
     }
     return list_or_run_tests(program_name, options, environment.builtin_registry, environment);

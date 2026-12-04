@@ -1,0 +1,6 @@
+prk.add_test("sample.budget_coroutine", function()
+    local worker = coroutine.create(function()
+        pcall(function() while true do end end)
+    end)
+    coroutine.resume(worker)
+end)

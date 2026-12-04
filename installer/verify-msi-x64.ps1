@@ -342,6 +342,8 @@ if ($null -ne $installer) { [void][System.Runtime.InteropServices.Marshal]::Rele
 $checksumPath = "$MsiPath.sha256"
 if (Test-Path -LiteralPath $checksumPath) {
     $expected = (([System.IO.File]::ReadAllText($checksumPath)).Trim() -split '\s+')[0].ToLowerInvariant()
+      # An inherited PSModulePath can put another PowerShell edition's module first.
+      Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1') -Force
     $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $MsiPath).Hash.ToLowerInvariant()
     Assert-True 'MSI matches its .sha256 (prk -update, #75)' ($expected -eq $actual) "expected $expected, got $actual"
 } else {

@@ -213,7 +213,7 @@ the behaviour now.
 | `suite.joins_paths` | Internal only | Pure path helper. |
 | `suite.parses_test_command` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.json_report_and_list`, `suite.config_and_usage_errors`; prk.tests.json `smoke.prk_help_test` |
 | `suite.runs_script_entries` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.runs_a_config_with_one_combined_summary`; every `run` entry of prk.tests.json |
-| `suite.checks_exit_codes_and_output` | Partly | Expected exit codes and regexes throughout prk.tests.json; timeouts and failed starts use fake processes in C++. |
+| `suite.checks_exit_codes_and_output` | Partly | tests/js/self/reporting_cli_test.js.in checks real CLI exit-code mismatches, stdout/stderr assertions, bad regexes, and a failed process start in the suite JSON report. The native test still checks exact injected timing and timeout handling. |
 | `suite.skips_and_templates` | Self-hosted | tests/js/self/reporting_cli_test.js.in (needs_build skip, template fixture); prk.tests.json template entries |
 | `suite.reads_child_reports` | Self-hosted | Every `run` entry with exit 0 is read from its child JSON report. |
 | `suite.runs_setup_then_selected_tests` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.setup_failure_stops_the_run`, `suite.json_report_and_list` |

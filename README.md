@@ -92,7 +92,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 
 ### Script runtimes
 
-- [ ] Python execution and pytest wrapping ([#17](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/17)) — Planned
+- [x] Run Python and pytest as external commands ([guide](docs/python-tests.md))
 - [ ] Node.js execution and `node:test` / Vitest wrapping ([#18](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/18)) — Planned
 - [ ] TypeScript: `tsc --noEmit` type-checking, Node.js type stripping or compiled JavaScript, and Vitest ([#47](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/47)) — Planned
 
@@ -175,7 +175,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | Python | Run files or pytest through `prk test` | External Python; pytest for pytest suites | Supported ([guide](docs/python-tests.md)) |
 | HTML and CSS | Validation and structure checks; browser-driven checks later | Static checkers; Chrome | Planned ([#19](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/19), [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) |
 
-Lua and JavaScript test scripts and the C/C++ and Assembly drivers are available today; other runtimes and drivers are planned.
+Lua and JavaScript test scripts, the C/C++ and Assembly drivers, and external Python and pytest commands are available today. Other dedicated runtimes and drivers are planned.
 
 ## Platform support
 

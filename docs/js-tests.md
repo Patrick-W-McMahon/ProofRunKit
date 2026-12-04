@@ -46,6 +46,8 @@ hooks, selection, and execution order are the same engine-neutral code, so both 
 | `prk.failTest(message)` / `prk.skipTest(reason)` | Throw a `prk.AssertionError` / `prk.Skip`. |
 | `prk.readClockMs()`, `prk.measureElapsedMs(fn, ...args)` | Monotonic clock in milliseconds. |
 | `prk.isFilePresent(path)`, `prk.readTextFile(path)` | Read-only, relative paths inside the working directory. |
+| `prk.sha256(text)`, `prk.sha256File(path)` | Lowercase SHA-256 of UTF-8 string bytes or file bytes. File hashing streams through the host and follows the same path policy. |
+| `prk.expectFilesEqual(a, b)`, `prk.expectMatchesGolden(text, path)` | Compare file bytes or UTF-8 text against a file; failures show the first differing line and zero-based byte offset. The first file in a file-to-file comparison must fit within the remaining script memory limit. |
 | `prk.runProcess({program, args, cwd, env, inheritEnv, stdin, timeoutMs, outputLimit})` | Starts a program (no shell) and returns `{ok, outcome, exitCode, signal, stdout, stderr, stdoutTruncated, stderrTruncated, elapsedMs, error}`. Same rules as `prk.run_process` in [lua-tests.md](lua-tests.md#processes): a missing program or a timeout is returned, not thrown, and the timeout never outlasts the test. |
 | `prk.compile({sources, output, kind, language, compiler, program, archiver, msvcArch, std, includes, defines, libraries, libraryDirs, flags, werror, cwd, timeoutMs})` | Compiles C or C++ with gcc, clang, or `cl` (found with vswhere when not on PATH) into an executable, object, static library, or shared library, and returns the `prk.runProcess` fields plus `diagnostics`, `errors`, `warnings`, `output`, `kind`, `msvcDiscovered`, and `command`. See [c-cpp-driver.md](c-cpp-driver.md). |
 | `prk.assemble({source, output, assembler, program, includes, defines, flags, werror, format, msvcArch, cwd, timeoutMs})` | Assembles one source into an object file with `ml64` / `ml` (found with vswhere when not on PATH), GNU `as`, or NASM, and returns the `prk.compile` fields with `assembler` instead of `compiler`. See [asm-driver.md](asm-driver.md). |
@@ -92,6 +94,10 @@ The sandbox is a safety aid for honest test code, not a security boundary for ho
 | Time | Optional per-test wall-clock timeout (`timeoutMs` or `--timeout`), checked in the same interrupt handler, also uncatchable. |
 | Stack | The JavaScript stack is limited to 512 KiB, half of the default 1 MiB Windows thread stack; deep recursion fails the test with `RangeError: Maximum call stack size exceeded`. |
 | Promises | Promise jobs run after every call. A test whose returned promise is still pending when no jobs are left fails with `the returned promise never settled` (there are no timers or IO to wait for). |
+
+Use `prk run --memory-limit-mb N --instruction-limit N tests/example.js` to tighten these limits per script.
+Memory is in MiB (1–64); the instruction budget is 1–200,000,000. Zero, invalid values, and values above the
+defaults are usage errors. The limits apply to loading and running scripts, including `prk list`.
 
 `Math.random` and `Date.now()` are not deterministic between runs; tests must not depend on them.
 

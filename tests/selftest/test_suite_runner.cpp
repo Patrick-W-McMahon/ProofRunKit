@@ -121,6 +121,17 @@ void test_checks_exit_codes_and_output(PrkTestContext* context, void*) {
     entry.rejected_output.clear();
     entry.expected_output = "missing";
     PRK_EXPECT(run_test_entry(entry, TestConfig{}, make_settings(), services)[0].message.starts_with("output does"));
+    entry.expected_output.clear();
+    entry.expected_stderr = "unknown";
+    entry.rejected_stdout = "unknown";
+    PRK_EXPECT(run_test_entry(entry, TestConfig{}, make_settings(), services)[0].outcome == PRK_OUTCOME_PASSED);
+    entry.expected_stdout = "unknown";
+    PRK_EXPECT(run_test_entry(entry, TestConfig{}, make_settings(), services)[0].message.starts_with("expect_stdout"));
+    entry.expected_stdout.clear();
+    entry.rejected_stderr = "option";
+    PRK_EXPECT(run_test_entry(entry, TestConfig{}, make_settings(), services)[0].message.starts_with("reject_stderr"));
+    entry.rejected_stderr = "(";
+    PRK_EXPECT(run_test_entry(entry, TestConfig{}, make_settings(), services)[0].message.starts_with("invalid"));
     world.reply = [](FakeWorld&, const std::vector<std::string>&) {
         return FakeReply{0, "", "", PRK_PROCESS_FAILED_TO_START};
     };

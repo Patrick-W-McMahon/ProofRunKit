@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+// Assert the output of the same generator used by the MSI build.
+const source = '${config_dir}';
+const generator = source + '/cmake/ProofRunKitLicenseRtf.cmake';
+
+function generate(input, output) {
+    const result = prk.runProcess({
+        program: 'cmake',
+        args: ['-DPRK_LICENSE_INPUT=' + input, '-DPRK_LICENSE_RTF_OUTPUT=' + output, '-P', generator],
+        timeoutMs: 15000,
+    });
+    prk.expectExitCode(result, 0);
+    prk.expectFilePresent(output);
+}
+
+prk.describe('license_rtf', () => {
+    prk.addTest('formats_the_repository_license', () => {
+        generate(source + '/LICENSE', 'License.rtf');
+        prk.expectMatch(prk.readTextFile('License.rtf'), /^\{\\rtf1\\ansi/);
+        prk.expectFileContains('License.rtf', 'Apache License\\par');
+        prk.expectFileContains('License.rtf', 'END OF TERMS AND CONDITIONS\\par');
+    });
+
+    prk.addTest('escapes_controls_and_normalizes_line_endings', () => {
+        const fixtures = source + '/tests/fixtures/';
+        generate(fixtures + 'license-sample-lf.txt', 'sample-lf.rtf');
+        generate(fixtures + 'license-sample-crlf.txt', 'sample-crlf.rtf');
+        prk.expectContains(
+            prk.readTextFile('sample-lf.rtf').replace(/\r\n/g, '\n'),
+            'a\\\\b \\{c\\}\\par\nline two\n}',
+        );
+        prk.expectFilesEqual('sample-lf.rtf', 'sample-crlf.rtf');
+    });
+});

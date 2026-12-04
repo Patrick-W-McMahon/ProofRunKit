@@ -35,6 +35,16 @@ target_link_libraries(prk_spawn_child PRIVATE prk_process)
 prk_apply_project_warnings(prk_spawn_child)
 add_dependencies(proofrunkit_selftest prk_spawn_child)
 
+# A standalone C99 / C++ consumer of the single-header native protocol (#102).
+add_executable(prk_native_sample ../native/sample.c)
+target_include_directories(prk_native_sample PRIVATE "${PROJECT_SOURCE_DIR}/include")
+set_target_properties(prk_native_sample PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+prk_apply_project_warnings(prk_native_sample)
+add_executable(prk_native_sample_cpp ../native/sample_cpp.cpp)
+target_include_directories(prk_native_sample_cpp PRIVATE "${PROJECT_SOURCE_DIR}/include")
+prk_apply_project_warnings(prk_native_sample_cpp)
+add_dependencies(proofrunkit_selftest prk_native_sample prk_native_sample_cpp)
+
 # The `prk` command (#93): one executable, proofrunkit, which every entry below runs directly. On Windows,
 # prk_cmd_shim runs the prk.cmd shim the build copies next to proofrunkit (arguments with spaces, exit codes,
 # help naming `prk`, and PowerShell's $LASTEXITCODE).

@@ -29,6 +29,8 @@
 
 #include "lauxlib.h"
 #include "prk_lua_internal.h"
+#include "prk_script_compare.h"
+#include "prk_script_hash.h"
 
 /** @brief Most tags one test or suite may carry. */
 #define PRK_LUA_MAX_TAGS 32
@@ -260,6 +262,77 @@ static int prk_lua_is_file_present(lua_State* state) {
 }
 
 /** @brief Bytes collected from the host; a Lua userdata so a failed push cannot leak @p data. */
+static int prk_lua_sha256(lua_State* state) {
+    size_t length = 0;
+    const char* text = luaL_checklstring(state, 1, &length);
+    char hex[PRK_SHA256_HEX_LENGTH + 1];
+    prk_format_sha256_hex(text, length, hex);
+    lua_pushstring(state, hex);
+    return 1;
+}
+
+static int prk_lua_sha256_file(lua_State* state) {
+    size_t path_length = 0;
+    const char* path = luaL_checklstring(state, 1, &path_length);
+    if (memchr(path, '\0', path_length) != NULL) {
+        return luaL_error(state, "prk.sha256_file: path contains NUL");
+    }
+    const PrkLuaScript* script = prk_find_lua_script(state);
+    if (script->host.read_file == NULL) {
+        return luaL_error(state, "prk.sha256_file: file access is not available in this host");
+    }
+    PrkSha256 hash;
+    prk_start_sha256(&hash);
+    const PrkFileAccessStatus status =
+        script->host.read_file(script->host.host_state, path, prk_script_hash_receive, &hash);
+    if (status != PRK_FILE_ACCESS_OK) {
+        return prk_raise_lua_file_error(state, "prk.sha256_file", path, status);
+    }
+    char hex[PRK_SHA256_HEX_LENGTH + 1];
+    prk_script_hash_finish(&hash, hex);
+    lua_pushstring(state, hex);
+    return 1;
+}
+
+/** Returns a difference string, or nil; the Lua prelude turns differences into assertions. */
+static int prk_lua_compare(lua_State* state) {
+    const PrkLuaScript* script = prk_find_lua_script(state);
+    if (script->host.read_file == NULL)
+        return luaL_error(state, "file access is not available in this host");
+    const int files = lua_toboolean(state, 3);
+    size_t first_length = 0, path_length = 0;
+    const char* first = luaL_checklstring(state, 1, &first_length);
+    const char* path = luaL_checklstring(state, 2, &path_length);
+    if (memchr(path, '\0', path_length) || (files && memchr(first, '\0', first_length)))
+        return luaL_error(state, "path contains NUL");
+    PrkCompareBuffer buffer = {NULL, 0, 0, script->memory_limit - script->memory_in_use, 0};
+    if (files) {
+        PrkFileAccessStatus status =
+            script->host.read_file(script->host.host_state, first, prk_compare_collect, &buffer);
+        if (status != PRK_FILE_ACCESS_OK) {
+            free(buffer.bytes);
+            return prk_raise_lua_file_error(state, "compare", first, status);
+        }
+        if (buffer.failed) {
+            free(buffer.bytes);
+            return luaL_error(state, "file exceeds script memory limit");
+        }
+        first = buffer.bytes;
+        first_length = buffer.size;
+    }
+    PrkCompareState comparison;
+    const PrkFileAccessStatus status = prk_compare_file(&script->host, path, first, first_length, &comparison);
+    free(buffer.bytes);
+    if (status != PRK_FILE_ACCESS_OK)
+        return prk_raise_lua_file_error(state, "compare", path, status);
+    if (comparison.differs)
+        lua_pushfstring(state, "files differ at line %I, byte offset %I", (lua_Integer)comparison.difference_line,
+                        (lua_Integer)comparison.difference_offset);
+    else
+        lua_pushnil(state);
+    return 1;
+}
+
 typedef struct PrkLuaFileBuffer {
     char* data;
     size_t length;
@@ -342,6 +415,9 @@ static const char* const prk_lua_assertion_prelude[] = {
     "end\n"
     "local function fail(message) raise(message, 3) end\n"
     "local function detail(message, default, text) return (message or default) .. ': ' .. text end\n"
+    "function prk.expect_files_equal(a, b) local d = prk._compare(a, b, true); if d then fail(d) end end\n"
+    "function prk.expect_matches_golden(text, path) local d = prk._compare(text, path, false); if d then fail(d) end "
+    "end\n"
     "local function require_number(value, function_name, what)\n"
     "  if type(value) ~= 'number' then error(function_name .. ': ' .. what .. ' must be a number', 3) end\n"
     "end\n"
@@ -528,6 +604,9 @@ int prk_open_lua_test_api(lua_State* state) {
         {"read_clock_ms", &prk_lua_read_clock_ms},
         {"is_file_present", &prk_lua_is_file_present},
         {"read_text_file", &prk_lua_read_text_file},
+        {"sha256", &prk_lua_sha256},
+        {"sha256_file", &prk_lua_sha256_file},
+        {"_compare", &prk_lua_compare},
         {NULL, NULL},
     };
     prk_create_lua_error_type(state, PRK_LUA_ASSERTION_ERROR_TYPE);

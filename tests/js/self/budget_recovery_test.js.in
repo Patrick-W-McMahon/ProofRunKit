@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+const fixtures = '${self_fixtures}/budgets/';
+function run(args) {
+    return prk.runProcess({
+        program: '${prk_under_test}',
+        args: ['run', ...args],
+        env: {PRK_OFFLINE: '1'},
+        timeoutMs: 15000,
+    });
+}
+
+prk.describe('budget_recovery', () => {
+    for (const [language, first, budget] of [['lua', 'spin_in_pcall', '100000'], ['js', 'spin_in_try', '2000000']]) {
+        prk.addTest(language + '_gets_a_fresh_budget_after_interrupt', () => {
+            const result = run(['--json', '--instruction-limit', budget, fixtures + 'recovery.' + language]);
+            prk.expectExitCode(result, 1);
+            const tests = JSON.parse(result.stdout).tests;
+            prk.expectDeepEqual(tests.map(({name, outcome}) => [name, outcome]), [
+                [first, 'failed'], ['after', 'passed'],
+            ]);
+            prk.expectContains(tests[0].message, 'instruction limit of ' + budget + ' instructions exceeded');
+        });
+    }
+
+    prk.addTest('javascript_recovers_from_memory_limit_and_reports_stack_exhaustion', () => {
+        const result = run(['--json', '--memory-limit-mb', '4', fixtures + 'memory.js']);
+        prk.expectExitCode(result, 1);
+        const tests = JSON.parse(result.stdout).tests;
+        prk.expectDeepEqual(tests.map(({name, outcome}) => [name, outcome]), [
+            ['hungry', 'failed'], ['after', 'passed'], ['deep', 'failed'],
+        ]);
+        prk.expectContains(tests[0].message, 'memory limit of 4194304 bytes exceeded');
+        prk.expectMatch(tests[2].message, /^RangeError: Maximum call stack size exceeded/);
+    });
+
+    prk.addTest('javascript_enforces_the_budget_during_load', () => {
+        const result = run(['--instruction-limit', '2000000', fixtures + 'load.js']);
+        prk.expectExitCode(result, 4);
+        prk.expectContains(result.stderr, 'instruction limit of 2000000 instructions exceeded');
+    });
+});

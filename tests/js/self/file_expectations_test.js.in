@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+// #100: exercise suite file assertions and directory bounds through the CLI.
+const fixture = '${self_fixtures}/suite/file_expectations.json';
+const fixtureRoot = '${work_dir}/file-expectations-fixture';
+
+prk.describe('file_expectations', () => {
+    prk.addTest('checks_reports_and_confines_cleanup', () => {
+        const result = prk.runProcess({
+            program: '${prk_under_test}',
+            args: ['test', '--json', '--config', fixture, '--var', 'fixture_root=' + fixtureRoot],
+            env: {PRK_OFFLINE: '1'},
+            timeoutMs: 120000,
+        });
+        // The nested suite intentionally asks for two forbidden cleanup paths.
+        prk.expectExitCode(result, 1);
+        const report = JSON.parse(result.stdout);
+        for (const name of ['checks_generated_report', 'preserves_sibling_artifact']) {
+            const test = report.tests.find((entry) => entry.name === name);
+            prk.expectTrue(!!test, name + ' was not run');
+            prk.expectEqual(test.outcome, 'passed');
+        }
+        for (const name of ['rejects_sibling_cleanup', 'rejects_work_root_cleanup']) {
+            const test = report.tests.find((entry) => entry.name === name);
+            prk.expectTrue(!!test, name + ' was not run');
+            prk.expectEqual(test.outcome, 'failed');
+            prk.expectContains(test.message, 'must be inside the work directory');
+        }
+    });
+});

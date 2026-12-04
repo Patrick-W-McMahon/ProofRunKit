@@ -1,0 +1,15 @@
+const sample = '${selftest_dir}/prk_native_sample${exe}';
+const config = '${config_dir}/tests/native/prk.tests.json';
+const work = '${work_dir}/native-protocol';
+
+prk.addTest('native.failure_report', () => {
+    const result = prk.runProcess({program: '${prk_under_test}', args: [
+        'test', '--json', '--config', config, '--var', 'native_sample=' + sample, '--var', 'work_dir=' + work
+    ]});
+    prk.expectExitCode(result, 1);
+    const report = JSON.parse(result.stdout);
+    prk.expectEqual(report.summary.failed, 1);
+    prk.expectEqual(report.tests[0].name, 'native/native_failure');
+    prk.expectEqual(report.tests[0].outcome, 'failed');
+    prk.expectContains(report.tests[0].message, '2 + 2 == 5');
+});

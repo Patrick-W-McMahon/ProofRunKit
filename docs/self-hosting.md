@@ -106,7 +106,7 @@ the behaviour now.
 | `lua.engine.reports_syntax_and_load_errors` | Self-hosted | prk.tests.json `lua.sample_syntax_error`, `lua.sample_missing_file` |
 | `lua.sandbox.rejects_precompiled_bytecode` | Self-hosted | tests/lua/self/sandbox_test.lua `loads_text_but_not_bytecode` |
 | `lua.sandbox.hides_ambient_access` | Self-hosted | tests/lua/self/sandbox_test.lua `hides_ambient_access`; tests/lua/prk_lua_api_test.lua |
-| `lua.sandbox.enforces_instruction_limit` | Partly | prk.tests.json `lua.sample_infinite_loop` (default limit); the custom limit sizes are C API only. |
+| `lua.sandbox.enforces_instruction_limit` | Partly | `self.budget_recovery` covers a custom budget, protected calls and a passing next test; `lua.lower_instruction_limit_coroutine` and `lua.lower_instruction_limit_during_load` cover coroutine paths. The native fallback still checks the C API. |
 | `lua.sandbox.enforces_memory_limit` | Self-hosted | tests/lua/self/sandbox_test.lua `memory_limit_is_a_catchable_failure`; tests/js/self/cli_test.js.in `runner.lua_memory_limit_fails_only_that_test` |
 | `lua.sandbox.print_goes_to_output_callback` | Self-hosted | tests/js/self/cli_test.js.in `runner.print_stays_off_json_and_list_output` |
 | `lua.api.add_test_only_while_loading` | Self-hosted | tests/lua/self/sandbox_test.lua `add_test_only_while_loading` |
@@ -133,7 +133,7 @@ the behaviour now.
 | `lua.api.timeouts_stop_slow_tests` | Self-hosted | prk.tests.json `lua.timeout_option`, `lua.sample_infinite_loop` |
 | `lua.api.clock_and_timing` | Self-hosted | tests/lua/self/timing_and_files_test.lua `timing.*` |
 | `lua.api.file_checks_use_the_host` | Self-hosted | tests/lua/self/timing_and_files_test.lua `files.*` |
-| `lua.api.file_reads_respect_memory_limit` | Internal only | Needs a tiny memory limit, which only the C API can set. |
+| `lua.api.file_reads_respect_memory_limit` | Internal only | `self.hash` exercises an oversized file read through the CLI with a 1 MiB budget; the native check also exercises a 512 KiB injected limit. |
 | `cli.reporting.xml_escaping` | Self-hosted | tests/lua/self/reports_test.lua `junit.*` |
 | `cli.reporting.junit_splits_test_names` | Self-hosted | tests/lua/self/reports_test.lua `junit.*` |
 | `cli.reporting.junit_document` | Self-hosted | tests/lua/self/reports_test.lua `junit.*` |
@@ -142,8 +142,8 @@ the behaviour now.
 | `cli.reporting.report_exit_codes` | Self-hosted | tests/js/self/cli_test.js.in `runner.report_file_errors_win_over_failures`; CTest `prk_reports_and_exit_codes` |
 | `js.reports_engine_version` | Self-hosted | tests/js/self/sandbox_test.js `reports_versions`; tests/js/prk_js_api_test.js |
 | `js.sandbox_has_no_ambient_access` | Self-hosted | tests/js/self/sandbox_test.js |
-| `js.budget_cannot_be_caught` | Partly | prk.tests.json `js.sample_infinite_loop`, `js.timeout_option`; custom limits are C API only. |
-| `js.timeout_and_memory_limits` | Partly | prk.tests.json `js.sample_infinite_loop`, `js.timeout_option`; custom limits are C API only. |
+| `js.budget_cannot_be_caught` | Partly | `self.budget_recovery` checks that the interrupt is not swallowed, the next test gets a fresh budget, and a load-time loop fails. The native fallback still checks the C API. |
+| `js.timeout_and_memory_limits` | Partly | `self.budget_recovery` checks 4 MiB exhaustion, the next test running, and the stack limit; `js.timeout_option` checks CLI timeouts. The native fallback uses an injected clock. |
 | `js.assertions_and_locations` | Self-hosted | tests/js/prk_js_api_test.js; prk.tests.json `js.sample_failure` |
 | `js.async_tests` | Self-hosted | tests/js/prk_js_api_test.js; prk.tests.json `js.sample_failure` |
 | `js.suites_hooks_and_tags` | Self-hosted | tests/js/prk_js_api_test.js; prk.tests.json `js.sample_failure` |
@@ -207,9 +207,9 @@ the behaviour now.
 | `update.reports_lookup_failures` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
 | `update.version_reports_release` | Partly | tests/js/self/cli_test.js.in `cli.version_line_in_every_spelling` (offline line); the release line needs fake HTTP. |
 | `suite.parses_full_config` | Partly | prk.tests.json itself and the fixture configs in tests/js/self/fixtures/suite; the full schema matrix is C++ only. |
-| `suite.rejects_invalid_configs` | Partly | tests/js/self/reporting_cli_test.js.in `suite.config_and_usage_errors` (unknown key, exit 4); every error message is C++ only. |
-| `suite.expands_variables` | Partly | Every `${...}` in prk.tests.json and the template fixture; `$${` and malformed names are C++ only. |
-| `suite.resolves_variables` | Partly | prk.tests.json path lists (bin_dir, selftest_dir, tool_dir) and tests/js/self/reporting_cli_test.js.in (unset → skipped); cycles are C++ only. |
+| `suite.rejects_invalid_configs` | Partly | tests/js/self/reporting_cli_test.js.in `suite.config_and_usage_errors` (unknown key, exit 4); `self.config_contract` also verifies schema, missing commands, duplicate names, invalid field types, and long names. Direct parser checks remain. |
+| `suite.expands_variables` | Partly | Every `${...}` in prk.tests.json and the template fixture; `self.config_contract` checks literal dollar escapes and diagnostics for a malformed expression. |
+| `suite.resolves_variables` | Partly | prk.tests.json path lists (bin_dir, selftest_dir, tool_dir) and tests/js/self/reporting_cli_test.js.in (unset → skipped); `self.config_contract` also checks cycles, fallback paths, nested resolution and CLI overrides. |
 | `suite.joins_paths` | Internal only | Pure path helper. |
 | `suite.parses_test_command` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.json_report_and_list`, `suite.config_and_usage_errors`; prk.tests.json `smoke.prk_help_test` |
 | `suite.runs_script_entries` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.runs_a_config_with_one_combined_summary`; every `run` entry of prk.tests.json |

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: Apache-2.0
+const fixtures = '${self_fixtures}/config-contract/';
+function run(config, args = []) {
+    return prk.runProcess({
+        program: '${prk_under_test}',
+        args: ['test', '--json', '--config', fixtures + config + '.json', ...args],
+        env: {PRK_OFFLINE: '1'},
+        timeoutMs: 15000,
+    });
+}
+
+prk.describe('config_contract', () => {
+    const invalid = [
+    [
+        "wrong-version",
+        "schema_version: expected 1"
+    ],
+    [
+        "no-command",
+        "tests[0] (a): needs exactly one of 'run' or 'command'"
+    ],
+    [
+        "duplicate-name",
+        "tests[0]: duplicate entry name 'a'"
+    ],
+    [
+        "bad-stderr",
+        "expect_stderr: expected a string"
+    ],
+    [
+        "long-name",
+        "tests[0].name:"
+    ]
+];
+    for (const [name, diagnostic] of invalid) {
+        prk.addTest('rejects_' + name, () => {
+            const result = run(name);
+            prk.expectExitCode(result, 4);
+            prk.expectContains(result.stderr, diagnostic);
+        });
+    }
+
+    prk.addTest('resolves_variables_and_reports_why_entries_skip', () => {
+        const result = run('variables', ['--var', 'over=cli']);
+        prk.expectExitCode(result, 0);
+        const report = JSON.parse(result.stdout);
+        prk.expectDeepEqual(report.summary, {total: 5, passed: 2, failed: 0, skipped: 3});
+        const skipped = report.tests.filter(({outcome}) => outcome === 'skipped');
+        prk.expectEqual(skipped[0].name, 'cycle_is_skipped');
+        prk.expectContains(skipped[0].message, 'loop1');
+        prk.expectEqual(skipped[1].name, 'unset_is_skipped');
+        prk.expectContains(skipped[1].message, 'unset');
+        prk.expectEqual(skipped[2].name, 'malformed_is_skipped');
+        prk.expectContains(skipped[2].message, '$' + '{a');
+    });
+});

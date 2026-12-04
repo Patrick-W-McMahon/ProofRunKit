@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "tests": [
+    { "name": "native", "command": ["${native_sample}", "--filter", "native_failure"], "report": "json", "expect_exit_code": 1 }
+  ]
+}

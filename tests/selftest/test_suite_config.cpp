@@ -27,7 +27,7 @@ const char kFullConfig[] = R"({
   "tests": [
     {"name": "self.tags", "run": ["t.lua", "u.js"], "args": ["--tag", "x"], "cwd": "${bin}", "env": {"A": "b"},
      "timeout_ms": 5, "template": true, "skip_unless": "${bin}/x", "expect_output": "ok", "reject_output": "bad",
-     "make_dirs": ["a", "b"]},
+     "make_dirs": ["a", "b"], "expect_stdout": "out", "expect_stderr": "err", "reject_stdout": "err", "reject_stderr": "out"},
     {"name": "cpp", "command": ["${bin}/selftest", "--json"], "report": "json"}
   ]
 })";
@@ -53,6 +53,8 @@ void test_parses_full_config(PrkTestContext* context, void*) {
     PRK_EXPECT(tags.working_directory == "${bin}" && tags.env.size() == 1 && tags.timeout_ms == 5);
     PRK_EXPECT(tags.is_template && !tags.is_report_read.has_value() && tags.skip_unless.size() == 1);
     PRK_EXPECT(tags.expected_output == "ok" && tags.rejected_output == "bad" && tags.make_dirs.size() == 2);
+    PRK_EXPECT(tags.expected_stdout == "out" && tags.expected_stderr == "err" && tags.rejected_stdout == "err" &&
+               tags.rejected_stderr == "out");
     PRK_EXPECT(config->tests.at(1).command.size() == 2 && config->tests.at(1).is_report_read == true);
     const std::optional<TestConfig> minimal = parse_test_config(R"({"schema_version": 1})", error);
     PRK_EXPECT(minimal && minimal->runner == "${prk}" && minimal->default_timeout_ms == 600000);
@@ -79,6 +81,8 @@ void test_rejects_invalid_configs(PrkTestContext* context, void*) {
     PRK_EXPECT(parse_error_of(R"({"schema_version": 1, "setup": [{"name": "a", "run": "x"}],
                                   "tests": [{"name": "a", "run": "y"}]})") == "tests[0]: duplicate entry name 'a'");
     PRK_EXPECT(parse_error_of(R"({"schema_version": 1, "runner": 3})") == "runner: expected a non-empty string");
+    PRK_EXPECT(parse_error_of(R"({"schema_version": 1, "tests": [{"name":"a", "run":"x", "expect_stderr":1}]})")
+                   .find("expect_stderr: expected a string") != std::string::npos);
     PRK_EXPECT(is_valid_test_entry_name("self.cli-test_2") && !is_valid_test_entry_name(""));
     PRK_EXPECT(!is_valid_test_entry_name("a/b") && !is_valid_test_entry_name(std::string(101, 'a')));
 }

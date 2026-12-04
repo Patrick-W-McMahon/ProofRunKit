@@ -1,2 +1,4 @@
 third_party/** linguist-vendored
 *.cmd text eol=crlf
+tests/fixtures/compare-utf8.txt -text
+tests/fixtures/license-sample-*.txt -text whitespace=cr-at-eol

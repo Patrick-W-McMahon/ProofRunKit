@@ -4,10 +4,12 @@
  */
 #include "command_line.hpp"
 
+#include <charconv>
 #include <cstdint>
 #include <optional>
 #include <utility>
 
+#include "proofrunkit/prk_script.h"
 #include "suite/test_command_line.hpp"
 
 namespace prk {
@@ -65,7 +67,7 @@ std::optional<CliCommand> find_command(std::string_view word) {
 bool is_option_with_value(std::string_view argument) {
     return argument == "--filter" || argument == "--format" || argument == "--reporter" || argument == "--tag" ||
            argument == "--exclude-tag" || argument == "--timeout" || argument == "--json-file" ||
-           argument == "--junit-file";
+           argument == "--junit-file" || argument == "--memory-limit-mb" || argument == "--instruction-limit";
 }
 
 /** @brief Parses a --timeout value: a positive whole number of milliseconds up to 24 hours. */
@@ -110,6 +112,18 @@ std::string apply_option_value(std::string_view option, std::string_view value, 
             return "invalid --timeout '" + std::string(value) + "' (use milliseconds, 1 to 86400000)";
         }
         options.default_timeout_ms = *timeout;
+    } else if (option == "--memory-limit-mb" || option == "--instruction-limit") {
+        const std::uint64_t maximum = option == "--memory-limit-mb"
+                                          ? PRK_SCRIPT_DEFAULT_MEMORY_LIMIT_BYTES / (1024 * 1024)
+                                          : PRK_SCRIPT_DEFAULT_INSTRUCTION_LIMIT;
+        std::uint64_t number = 0;
+        const auto parsed = std::from_chars(value.data(), value.data() + value.size(), number);
+        if (value.empty() || parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || number == 0 ||
+            number > maximum) {
+            return "invalid " + std::string(option) + " '" + std::string(value) + "' (use 1 to " +
+                   std::to_string(maximum) + ")";
+        }
+        (option == "--memory-limit-mb" ? options.memory_limit_mb : options.instruction_limit) = number;
     } else if (const std::optional<ReportFormat> format = parse_report_format(value)) {
         options.report_format = *format;
     } else {
@@ -289,6 +303,8 @@ std::string format_usage_text(std::string_view program_name) {
            "      --tag TAG          Script tests: select tests carrying TAG (repeatable).\n"
            "      --exclude-tag TAG  Script tests: leave out tests carrying TAG (repeatable).\n"
            "      --timeout MS       Script tests: default per-test timeout in milliseconds.\n"
+           "      --memory-limit-mb N  Script memory limit in MiB (1 to 64).\n"
+           "      --instruction-limit N  Script instruction budget (1 to 200000000).\n"
            "\n"
            "Exit codes: 0 all selected tests passed, 1 a test failed, 2 usage error,\n"
            "            3 reserved: a requested feature is not implemented yet,\n"
@@ -310,6 +326,8 @@ std::string format_command_help_text(std::string_view program_name, std::string_
         "      --tag TAG          Select only script tests carrying TAG (repeatable; any tag matches).\n"
         "      --exclude-tag TAG  Leave out script tests carrying TAG (repeatable; wins over --tag).\n"
         "      --timeout MS       Default per-test timeout for script tests, in milliseconds.\n"
+        "      --memory-limit-mb N  Script memory limit in MiB (1 to 64).\n"
+        "      --instruction-limit N  Script instruction budget (1 to 200000000).\n"
         "  -h, --help             Show this help.\n";
     if (command_name == "run") {
         return "Usage: " + name + " run [options] [test scripts...]\n\n" +

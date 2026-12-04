@@ -123,6 +123,17 @@ The self-test asserts that `prk_get_cycle_counter_implementation_name()` is
 
 ## Verifying without installing
 
+After building, run the verifier through the project suite:
+
+```powershell
+prk test --build-dir build\windows-msvc-x86-release --filter installer.
+```
+
+The entries skip when their MSI is absent. `msi_version` in `prk.tests.json` must
+track the CMake project version; override it with `--var msi_version=VERSION`, or
+pass a specific package with `--var msi_x86=C:/path/to/package.msi`. The verifier
+uses Windows Installer and requires Windows.
+
 ```powershell
 .\installer\verify-msi-x86.ps1
 .\installer\verify-msi-x86.ps1 -MsiPath path\to\ProofRunKit-0.1.1-win-x86.msi

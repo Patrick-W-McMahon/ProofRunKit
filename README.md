@@ -127,7 +127,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 ### Platforms
 
 - [x] Windows (x64 and x86) as the first tested host ([#23](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/23)) — Done
-- [ ] Linux testing ([#34](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/34)) — Planned
+- [x] Linux x86-64 Debug and Release tested from source ([#34](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/34), [build guide](docs/building-linux.md))
 - [ ] macOS testing ([#35](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/35)) — Planned
 
 ### Documentation
@@ -182,10 +182,10 @@ Lua and JavaScript test scripts and the C/C++ and Assembly drivers are available
 | Platform | Status |
 | --- | --- |
 | Windows x64 and x86 | First tested host — Done ([#23](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/23), [#39](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/39)) |
-| Linux | Planned ([#34](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/34)) |
+| Linux x86-64 | Source builds tested on Debian 13 ([build guide](docs/building-linux.md)); no Linux installer yet |
 | macOS | Planned ([#35](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/35)) |
 
-CMake presets for Linux and macOS may appear before those hosts are formally tested. A preset is not the same as a supported, tested platform.
+macOS presets are available but unverified. Windows remains the primary platform.
 
 ## Getting started
 

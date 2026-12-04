@@ -58,9 +58,9 @@ include, among others:
 ## Constraints
 
 - **No CI for now.** The GitHub Actions budget is paused; do not add workflows. Build and test locally.
-- **Windows first.** Windows x64 and x86 are the tested hosts. Linux and macOS come in future updates
-  ([#34](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/34),
-  [#35](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/35)).
+- **Windows first.** Windows x64 and x86 remain the primary hosts. Linux x86-64 builds from source have been
+  tested on Debian 13 ([build guide](building-linux.md)); macOS remains unverified
+  ([#35](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/35)).
 - **Distribution:** per-machine WiX v4 MSI installers. x64 installs to `%ProgramFiles%\ProofRunKit`; x86 installs to
   `%ProgramFiles(x86)%\ProofRunKit`. Each ships one executable, `proofrunkit.exe`, plus a `prk.cmd` shim so the
   `prk` command works in cmd and PowerShell ([#93](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/93)). Installers are unsigned for now

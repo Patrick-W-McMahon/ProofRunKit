@@ -55,9 +55,9 @@ Refs #12
 
 ## Building and testing on Windows
 
-Windows is the supported build and test host today. Linux and macOS presets exist but are untested; they will be
-enabled in future updates ([#34](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/34),
-[#35](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/35)).
+Windows is the primary build and test host. For verified Linux x86-64 source builds see
+[the Linux build guide](docs/building-linux.md). The macOS presets remain unverified
+([#35](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/35)).
 
 Prerequisites, presets, options, and installer packaging are documented in
 [docs/building-windows.md](docs/building-windows.md). The short version, from a Developer PowerShell for Visual

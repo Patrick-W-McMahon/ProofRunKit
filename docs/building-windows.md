@@ -1,8 +1,9 @@
 # Building and testing ProofRunKit on Windows (x64 and x86)
 
 Windows x64 with MSVC is the first supported build and test host (#7, #23). 32-bit (Win32) MSVC
-presets and a 32-bit MASM hot path are available for the x86 installer (#38, #39). Linux and macOS
-presets exist for future updates but are untested (#34, #35). There are no GitHub Actions
+presets and a 32-bit MASM hot path are available for the x86 installer (#38, #39).
+[Linux x86-64 source builds](building-linux.md) have also been tested; macOS remains unverified (#35).
+There are no GitHub Actions
 workflows; every build and test runs locally.
 
 ## Prerequisites

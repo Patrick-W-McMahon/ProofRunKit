@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "description": "Run Node.js, node:test, and Vitest as external commands.",
+  "variables": {
+    "node": "node",
+    "vitest": "./node_modules/vitest/vitest.mjs"
+  },
+  "defaults": {
+    "timeout_ms": 30000,
+    "env": {
+      "NO_COLOR": "1",
+      "CI": "1"
+    }
+  },
+  "tests": [
+    {
+      "name": "node.script",
+      "command": [
+        "${node}",
+        "smoke.mjs"
+      ],
+      "expect_stdout": "node total: 7",
+      "expect_stderr": "node diagnostic"
+    },
+    {
+      "name": "node.test",
+      "command": [
+        "${node}",
+        "--test",
+        "native-check.mjs"
+      ],
+      "expect_stdout": "pass 1"
+    },
+    {
+      "name": "node.vitest",
+      "command": [
+        "${node}",
+        "${vitest}",
+        "run",
+        "totals.test.ts"
+      ],
+      "expect_stdout": "vitest total: 7[\\s\\S]*1 passed",
+      "expect_stderr": "vitest diagnostic"
+    }
+  ]
+}

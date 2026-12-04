@@ -114,7 +114,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 
 ### Stability and security
 
-- [ ] Stable binary across test changes, with a fixed artifact directory for compiler and test outputs ([#22](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/22)) — In progress (reproducible builds, VERSIONINFO, and manifest done; see [stable-binary.md](docs/stable-binary.md))
+- [x] Stable binary across test-script changes ([#22](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/22)); verified on both Windows Release architectures ([verification guide](docs/stable-binary.md)).
 - [x] Sandboxed process spawn for compilers, scripts, and produced binaries ([#13](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/13)) — Done (timeouts kill the whole process tree; [docs/process-spawn.md](docs/process-spawn.md))
 - [ ] Code signing decision for installers and SmartScreen / antivirus reputation ([#41](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/41)) — In progress (installers ship unsigned for now)
 

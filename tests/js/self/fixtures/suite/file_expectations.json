@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "description": "Exercise output assertions and workspace cleanup through the public test command.",
+  "work_dir": "${fixture_root}/work",
+  "setup": [
+    {
+      "name": "seed_disposable_artifacts",
+      "command": [
+        "${prk}",
+        "run",
+        "--json-file",
+        "stale.json"
+      ],
+      "cwd": "${work_dir}/reports",
+      "make_dirs": "${work_dir}/reports"
+    },
+    {
+      "name": "seed_sibling_artifact",
+      "command": [
+        "${prk}",
+        "run",
+        "--json-file",
+        "keep.json"
+      ],
+      "cwd": "${fixture_root}/outside",
+      "make_dirs": "${fixture_root}/outside"
+    }
+  ],
+  "tests": [
+    {
+      "name": "checks_generated_report",
+      "command": [
+        "${prk}",
+        "run",
+        "--json-file",
+        "fresh.json",
+        "--junit-file",
+        "fresh.xml"
+      ],
+      "cwd": "${work_dir}/reports",
+      "clean_dirs": "${work_dir}/reports",
+      "expect_files": [
+        {
+          "path": "stale.json",
+          "exists": false
+        },
+        {
+          "path": "fresh.json",
+          "contains": [
+            "\"failed\": 0"
+          ],
+          "matches": "^\\s*\\{"
+        },
+        {
+          "path": "fresh.xml",
+          "contains": [
+            "<testsuites"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rejects_sibling_cleanup",
+      "command": [
+        "${prk}",
+        "--version"
+      ],
+      "clean_dirs": "${fixture_root}/outside"
+    },
+    {
+      "name": "rejects_work_root_cleanup",
+      "command": [
+        "${prk}",
+        "--version"
+      ],
+      "clean_dirs": "${work_dir}"
+    },
+    {
+      "name": "preserves_sibling_artifact",
+      "command": [
+        "${prk}",
+        "--version"
+      ],
+      "cwd": "${fixture_root}/outside",
+      "expect_files": [
+        {
+          "path": "keep.json",
+          "contains": [
+            "\"failed\": 0"
+          ]
+        }
+      ]
+    }
+  ]
+}

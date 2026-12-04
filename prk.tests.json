@@ -89,6 +89,7 @@
     { "name": "self.stream_expectations", "command": ["${selftest_dir}/prk_spawn_child${exe}", "exit", "0"], "expect_stdout": "^out", "expect_stderr": "^err", "reject_stdout": "err", "reject_stderr": "out", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "js.process_options", "run": "tests/js/self/process_options_test.js", "cwd": "${selftest_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "self.cli", "run": "tests/js/self/cli_test.js.in", "template": true, "cwd": "${tool_dir}" },
+    { "name": "self.file_expectations", "run": "tests/js/self/file_expectations_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.reporting_cli", "run": "tests/js/self/reporting_cli_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.compile", "run": "tests/lua/self/compile_test.lua.in", "template": true, "cwd": "${work_dir}/compile", "make_dirs": "${work_dir}/compile" },
     { "name": "js.compile", "run": "tests/js/compile_test.js.in", "template": true, "cwd": "${work_dir}/compile-js", "make_dirs": "${work_dir}/compile-js" },

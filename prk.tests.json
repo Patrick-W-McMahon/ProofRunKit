@@ -143,6 +143,9 @@
     { "name": "native.invalid_option", "command": ["${selftest_dir}/prk_native_sample${exe}", "--unknown"], "expect_exit_code": 2, "expect_output": "unknown option", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
     { "name": "native.report_error", "command": ["${selftest_dir}/prk_native_sample${exe}", "--filter", "native_ok_pass", "--json-file", "${selftest_dir}/prk_native_sample${exe}/result.json"], "expect_exit_code": 5, "expect_output": "cannot write report", "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
     { "name": "native.failure_report", "run": "tests/js/self/native_protocol_test.js.in", "template": true, "skip_unless": "${selftest_dir}/prk_native_sample${exe}" },
+    { "name": "js.assemble_link", "run": "tests/js/assemble_link_test.js.in", "template": true,
+      "cwd": "${work_dir}/assemble-link-js", "clean_dirs": "${work_dir}/assemble-link-js",
+      "args": ["--timeout", "120000"] },
     { "name": "js.assemble", "run": "tests/js/assemble_test.js.in", "template": true, "cwd": "${work_dir}/assemble-js", "make_dirs": "${work_dir}/assemble-js" }
   ]
 }

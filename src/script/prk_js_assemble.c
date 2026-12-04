@@ -89,7 +89,8 @@ static int prk_read_js_assemble_request(JSContext* context, const PrkJsScript* s
     out_request->define_count = strings->lists[1].count;
     out_request->extra_flags = strings->lists[2].items;
     out_request->extra_flag_count = strings->lists[2].count;
-    out_request->msvc_toolchain = script->host.msvc_toolchain;
+    /* The shared host cache is for the default architecture only. */
+    out_request->msvc_toolchain = out_request->msvc_architecture == NULL ? script->host.msvc_toolchain : NULL;
     return prk_check_js_assemble_request(context, out_request);
 }
 

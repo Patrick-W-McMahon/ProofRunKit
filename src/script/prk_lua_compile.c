@@ -182,7 +182,8 @@ static void prk_read_lua_compile_request(lua_State* state, const PrkLuaScript* s
     lua_pop(state, 1);
     prk_read_lua_compile_lists(state, out_request);
     out_request->timeout_ms = prk_read_lua_compile_timeout(state, script);
-    out_request->msvc_toolchain = script->host.msvc_toolchain;
+    /* The shared host cache is for the default architecture only. */
+    out_request->msvc_toolchain = out_request->msvc_architecture == NULL ? script->host.msvc_toolchain : NULL;
 }
 
 /** @brief Appends the diagnostics sequence and the compile fields to the result table on top. */
@@ -281,7 +282,8 @@ static void prk_read_lua_assemble_request(lua_State* state, const PrkLuaScript* 
     out_request->defines = prk_read_lua_string_list(state, 1, "defines", &out_request->define_count);
     out_request->extra_flags = prk_read_lua_string_list(state, 1, "flags", &out_request->extra_flag_count);
     out_request->timeout_ms = prk_read_lua_compile_timeout(state, script);
-    out_request->msvc_toolchain = script->host.msvc_toolchain;
+    /* The shared host cache is for the default architecture only. */
+    out_request->msvc_toolchain = out_request->msvc_architecture == NULL ? script->host.msvc_toolchain : NULL;
 }
 
 /** @brief prk.assemble(options) -> result table (the prk.compile fields, with assembler instead of compiler). */

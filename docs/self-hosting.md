@@ -143,7 +143,7 @@ the behaviour now.
 | `js.reports_engine_version` | Self-hosted | tests/js/self/sandbox_test.js `reports_versions`; tests/js/prk_js_api_test.js |
 | `js.sandbox_has_no_ambient_access` | Self-hosted | tests/js/self/sandbox_test.js |
 | `js.budget_cannot_be_caught` | Partly | `self.budget_recovery` checks that the interrupt is not swallowed, the next test gets a fresh budget, and a load-time loop fails. The native fallback still checks the C API. |
-| `js.timeout_and_memory_limits` | Partly | `self.budget_recovery` checks that the interrupt is not swallowed, the next test gets a fresh budget, and a load-time loop fails. The native fallback still checks the C API. |
+| `js.timeout_and_memory_limits` | Partly | `self.budget_recovery` checks 4 MiB exhaustion, the next test running, and the stack limit; `js.timeout_option` checks CLI timeouts. The native fallback uses an injected clock. |
 | `js.assertions_and_locations` | Self-hosted | tests/js/prk_js_api_test.js; prk.tests.json `js.sample_failure` |
 | `js.async_tests` | Self-hosted | tests/js/prk_js_api_test.js; prk.tests.json `js.sample_failure` |
 | `js.suites_hooks_and_tags` | Self-hosted | tests/js/prk_js_api_test.js; prk.tests.json `js.sample_failure` |

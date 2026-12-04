@@ -22,6 +22,17 @@ prk.describe('budget_recovery', () => {
         });
     }
 
+    prk.addTest('javascript_recovers_from_memory_limit_and_reports_stack_exhaustion', () => {
+        const result = run(['--json', '--memory-limit-mb', '4', fixtures + 'memory.js']);
+        prk.expectExitCode(result, 1);
+        const tests = JSON.parse(result.stdout).tests;
+        prk.expectDeepEqual(tests.map(({name, outcome}) => [name, outcome]), [
+            ['hungry', 'failed'], ['after', 'passed'], ['deep', 'failed'],
+        ]);
+        prk.expectContains(tests[0].message, 'memory limit of 4194304 bytes exceeded');
+        prk.expectMatch(tests[2].message, /^RangeError: Maximum call stack size exceeded/);
+    });
+
     prk.addTest('javascript_enforces_the_budget_during_load', () => {
         const result = run(['--instruction-limit', '2000000', fixtures + 'load.js']);
         prk.expectExitCode(result, 4);

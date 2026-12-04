@@ -53,11 +53,20 @@ ctest --preset windows-msvc-x86-debug --output-on-failure
 Or run `.\installer\build-x86.ps1`, which aborts if the working tree is dirty and never stashes,
 resets, or discards changes.
 
+If a Visual Studio update removed the compiler path recorded in an existing CMake cache,
+configure a new build directory with `cmake -S . -B build/windows-x86-fresh -G "Visual Studio 18 2026" -A Win32`.
+Then use `cmake --build build/windows-x86-fresh --config Debug` and
+`ctest --test-dir build/windows-x86-fresh -C Debug --output-on-failure --no-tests=error`.
+
 ## What CTest runs
 
 `prk test` is the way to test ProofRunKit. Everything, including the internal C++ cases, is listed once in
 [`prk.tests.json`](../prk.tests.json), and CTest runs it with a single `prk test` (#83, #96). CTest has four entries
 on Windows (three elsewhere).
+
+CTest fails if the native self-test executable is missing or if the suite skips `cpp.selftest`.
+Use `ctest -V` to confirm that the `cpp.selftest` entry actually passed.
+The build-only checks are still optional when you run the suite with installed `prk` and no build.
 
 | Test | Checks |
 | --- | --- |

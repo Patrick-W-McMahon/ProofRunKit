@@ -75,6 +75,11 @@ add_test(NAME prk_test_suite
             --var "bin_dir=$<TARGET_FILE_DIR:proofrunkit>" --var "selftest_dir=$<TARGET_FILE_DIR:prk_spawn_child>"
             --var "work_dir=${CMAKE_CURRENT_BINARY_DIR}/prk-test")
 set_tests_properties(prk_test_suite PROPERTIES TIMEOUT 1800)
+# A repository build must run the native fallback (#74). Keep it optional for installed prk,
+# but reject a missing binary here, including if it disappears after CTest checks REQUIRED_FILES.
+set_tests_properties(prk_test_suite PROPERTIES
+    REQUIRED_FILES "$<TARGET_FILE:proofrunkit_selftest>"
+    FAIL_REGULAR_EXPRESSION [=[cpp[.]selftest [.][.][.] \[ SKIP \]]=])
 
 # No network in CTest (#75): `prk -version` would otherwise look up the latest GitHub release.
 get_property(_prk_all_tests DIRECTORY PROPERTY TESTS)

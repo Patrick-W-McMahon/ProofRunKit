@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+const os = '${os}';
+const samples = '${asm_driver_samples}';
+
+for (const arch of ['x64', 'x86']) {
+    prk.addTest('assemble_link_run.' + arch, () => {
+        if (os !== 'windows') prk.skipTest('requires Windows and MASM');
+
+        const object = 'add-' + arch + '.obj';
+        const exe = 'add-' + arch + '.exe';
+        const assembly = prk.assemble({
+            source: samples + '/add-win-' + arch + '.asm',
+            output: object,
+            assembler: 'masm',
+            msvcArch: arch,
+        });
+        if (assembly.outcome === 'failed to start' && !assembly.msvcDiscovered) prk.skipTest(String(assembly.error));
+        prk.expectExitCode(assembly, 0);
+
+        const linked = prk.compile({
+            compiler: 'msvc',
+            sources: [samples + '/add-main.c', object],
+            output: exe,
+            msvcArch: arch,
+        });
+        prk.expectExitCode(linked, 0);
+
+        const result = prk.runProcess({program: './' + exe, timeoutMs: 30000});
+        prk.expectExitCode(result, 0);
+        prk.expectContains(result.stdout, 'assembly sum: 5');
+    }, {timeoutMs: 120000});
+}

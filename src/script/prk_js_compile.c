@@ -116,8 +116,9 @@ static int prk_read_js_compile_request(JSContext* context, const PrkJsScript* sc
     out_request->family = (PrkCompilerFamily)family;
     out_request->language = (PrkSourceLanguage)language;
     out_request->kind = (PrkOutputKind)kind;
-    out_request->msvc_toolchain = script->host.msvc_toolchain;
     prk_fill_js_compile_request(strings, out_request);
+    /* The shared host cache is for the default architecture only. */
+    out_request->msvc_toolchain = out_request->msvc_architecture == NULL ? script->host.msvc_toolchain : NULL;
     return prk_check_js_compile_request(context, out_request);
 }
 

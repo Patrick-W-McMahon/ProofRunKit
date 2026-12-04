@@ -42,7 +42,7 @@ prk.addTest('asm.addNumbers', () => {
 | `includes`, `defines`, `flags` | Include folders (`/I`, `-I`), symbols (`/D` and `-D`; GAS gets `--defsym NAME=VALUE`, and a bare `NAME` means `NAME=1`), and extra flags passed unchanged at the end. |
 | `werror` | `true` adds `/WX` (MASM), `--fatal-warnings` (GAS), or `-Werror` (NASM). MASM always runs at `/W3`. |
 | `format` | NASM `-f` format; default `win64` / `win32` on Windows, `macho64` on macOS, `elf64` / `elf32` elsewhere, matching this ProofRunKit build. |
-| `msvc_arch` / `msvcArch` | vcvarsall architecture for MASM discovery (`x64`, `x86`, `arm64`, or a pair such as `x64_x86`). Targets ending in `x86` use `ml.exe`, others `ml64.exe`. Default: this build's architecture. |
+| `msvc_arch` / `msvcArch` | vcvarsall architecture for MASM discovery (`x64`, `x86`, `arm64`, or a pair such as `x64_x86`). Targets ending in `x86` use `ml.exe`, others `ml64.exe`. Default: this build's architecture. Discovered toolchains for explicit targets do not reuse the default architecture's cache. |
 | `cwd` | Folder the assembler runs in. |
 | `timeout_ms` / `timeoutMs` | Assembler timeout; default 60000, never longer than the time left in the test. |
 

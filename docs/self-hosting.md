@@ -194,7 +194,7 @@ the behaviour now.
 | `asm_driver.assembles_through_runner` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `asm_driver.masm_falls_back_to_discovery` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `asm_driver.lua_and_js_assemble` | Partly | tests/lua/self/assemble_test.lua.in, tests/js/assemble_test.js.in (real GAS / MASM / NASM output) |
-| `asm_driver.assembles_links_and_runs` | Partly | assemble_test assembles real objects; assemble-link-run is C++ only so far. |
+| `asm_driver.assembles_links_and_runs` | Partly | `js.assemble_link` assembles, links and runs real MASM fixtures for Windows x64 and x86; the native test still covers its other toolchain path. |
 | `update.hashes_sha256_vectors` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
 | `update.reads_json` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
 | `update.compares_release_versions` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |

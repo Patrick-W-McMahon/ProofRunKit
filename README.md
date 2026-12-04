@@ -28,7 +28,7 @@ A single high-performance test executable, compiled once. Tests change; the bina
 <p align="center">
   <img src="docs/assets/logos/csharp.svg" alt="C# (planned)" height="72">
   <img src="docs/assets/logos/java.svg" alt="Java (planned)" height="72">
-  <img src="docs/assets/logos/python.svg" alt="Python (planned)" height="72">
+  <img src="docs/assets/logos/python.svg" alt="Python (external)" height="72">
   <img src="docs/assets/logos/typescript.svg" alt="TypeScript (planned)" height="72">
   <img src="docs/assets/logos/go.svg" alt="Go (planned)" height="72">
   <img src="docs/assets/logos/rust.svg" alt="Rust (planned)" height="72">
@@ -92,7 +92,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 
 ### Script runtimes
 
-- [ ] Python execution and pytest wrapping ([#17](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/17)) — Planned
+- [x] Run Python and pytest as external commands ([guide](docs/python-tests.md))
 - [ ] Node.js execution and `node:test` / Vitest wrapping ([#18](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/18)) — Planned
 - [ ] TypeScript: `tsc --noEmit` type-checking, Node.js type stripping or compiled JavaScript, and Vitest ([#47](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/47)) — Planned
 
@@ -153,7 +153,7 @@ The binary contains a C/C++ core (CLI, test registry and runner, process spawn, 
   <img src="docs/assets/diagram-architecture.svg" alt="Planned compiled core: CLI, test registry and runner, reporters, embedded Lua 5.4 and QuickJS-ng, a C/C++ core, and Assembly hot paths with a portable C fallback selected by CMake." width="100%">
 </p>
 
-ProofRunKit is not an in-process compiler. For compiled languages it shells out to a real toolchain, captures diagnostics, exit codes, and output files, then launches the produced binary (or test runner) to check behavior. Support for invoking existing Node.js, TypeScript, and Python suites is planned.
+ProofRunKit is not an in-process compiler. For compiled languages it shells out to a real toolchain, captures diagnostics, exit codes, and output files, then launches the produced binary (or test runner) to check behavior. Existing Python and pytest suites can run as external commands. Dedicated Node.js and TypeScript workflows are planned.
 
 <p align="center">
   <img src="docs/assets/diagram-hybrid-execution.svg" alt="Planned hybrid execution: compiled languages shell out to gcc, clang, MSVC cl, dotnet, javac, rustc, cargo, go, or assemblers; diagnostics, exit codes, and outputs are captured, then produced binaries are run. Script suites run on node, tsc, or python." width="100%">
@@ -172,10 +172,10 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | JavaScript | Kit-authored tests in QuickJS-ng; existing suites via Node.js | QuickJS-ng, Node.js, `node:test`, Vitest | Kit-authored tests done ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/11)); Node.js planned ([#18](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/18)) |
 | TypeScript | Type-check with `tsc --noEmit`; run via Node.js type stripping or compiled JS; wrap Vitest | `tsc`, Node.js, Vitest | Planned ([#47](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/47)) |
 | Lua | Kit-authored tests loaded by the embedded, sandboxed interpreter | Lua 5.4.9 | Done ([#9](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/9)) |
-| Python | Run files and wrap pytest | System Python, pytest | Planned ([#17](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/17)) |
+| Python | Run files or pytest through `prk test` | External Python; pytest for pytest suites | Supported ([guide](docs/python-tests.md)) |
 | HTML and CSS | Validation and structure checks; browser-driven checks later | Static checkers; Chrome | Planned ([#19](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/19), [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) |
 
-Lua and JavaScript test scripts and the C/C++ and Assembly drivers are available today; other runtimes and drivers are planned.
+Lua and JavaScript test scripts, the C/C++ and Assembly drivers, and external Python and pytest commands are available today. Other dedicated runtimes and drivers are planned.
 
 ## Platform support
 

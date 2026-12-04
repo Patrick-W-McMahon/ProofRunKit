@@ -69,6 +69,34 @@ prk.describe('suite', () => {
         prk.expectFalse(result.stdout.includes('never'), 'tests after a failed setup must not run');
     });
 
+
+    prk.addTest('reports_exit_stream_and_spawn_failures', () => {
+        const result = runPrk([
+            'test', '--json', '--config', fixtures + '/suite/process_contract.json',
+            '--var', 'work_dir=' + workDir
+        ]);
+        prk.expectExitCode(result, 1);
+        const report = JSON.parse(result.stdout);
+        prk.expectDeepEqual(report.summary, {total: 8, passed: 1, failed: 7, skipped: 0});
+        const outcomes = new Map(report.tests.map(test => [test.name, test]));
+        prk.expectEqual(outcomes.get('accepted_stderr').outcome, 'passed');
+        const diagnostics = new Map([
+            ['wrong_exit', /exit code 2, expected 0.*unknown/],
+            ['rejected_combined', /^output matches reject_output \/unknown\/$/],
+            ['missing_combined', /^output does not match expect_output \/__does_not_appear__\//],
+            ['missing_stdout', /^expect_stdout did not match \/unknown\/$/],
+            ['rejected_stderr', /^reject_stderr matched \/unknown\/$/],
+            ['invalid_regex', /^invalid output regular expression$/],
+            ['missing_program', /^failed to start: .+/],
+        ]);
+        for (const [name, pattern] of diagnostics) {
+            const test = outcomes.get(name);
+            prk.expectTrue(!!test, name + ' was not reported');
+            prk.expectEqual(test.outcome, 'failed', name);
+            prk.expectMatch(test.message, pattern, name);
+        }
+    });
+
     prk.addTest('config_and_usage_errors', () => {
         const invalid = runPrk(['test', '--config', fixtures + '/suite/invalid.json']);
         prk.expectExitCode(invalid, 4);

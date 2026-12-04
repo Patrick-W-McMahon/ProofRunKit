@@ -7,7 +7,11 @@ prk.describe('file_expectations', () => {
     prk.addTest('checks_reports_and_confines_cleanup', () => {
         const result = prk.runProcess({
             program: '${prk_under_test}',
-            args: ['test', '--json', '--config', fixture, '--var', 'fixture_root=' + fixtureRoot],
+            args: [
+                'test', '--json', '--config', fixture,
+                '--var', 'fixture_root=' + fixtureRoot,
+                '--var', 'work_dir=' + fixtureRoot + '/work',
+            ],
             env: {PRK_OFFLINE: '1'},
             timeoutMs: 120000,
         });

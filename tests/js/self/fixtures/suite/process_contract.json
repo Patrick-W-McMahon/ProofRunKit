@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "description": "Verify command outcomes and actionable diagnostics in the public suite JSON report.",
+  "tests": [
+    {
+      "name": "wrong_exit",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ]
+    },
+    {
+      "name": "accepted_stderr",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ],
+      "expect_exit_code": 2,
+      "expect_output": "unknown .*flag",
+      "expect_stderr": "unknown",
+      "reject_stdout": "unknown"
+    },
+    {
+      "name": "rejected_combined",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ],
+      "expect_exit_code": 2,
+      "reject_output": "unknown"
+    },
+    {
+      "name": "missing_combined",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ],
+      "expect_exit_code": 2,
+      "expect_output": "__does_not_appear__"
+    },
+    {
+      "name": "missing_stdout",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ],
+      "expect_exit_code": 2,
+      "expect_stdout": "unknown"
+    },
+    {
+      "name": "rejected_stderr",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ],
+      "expect_exit_code": 2,
+      "reject_stderr": "unknown"
+    },
+    {
+      "name": "invalid_regex",
+      "command": [
+        "${prk}",
+        "--unknown-proofrunkit-test-flag"
+      ],
+      "expect_exit_code": 2,
+      "reject_stderr": "("
+    },
+    {
+      "name": "missing_program",
+      "command": "${work_dir}/no_such_prk_contract_binary_${exe}"
+    }
+  ]
+}

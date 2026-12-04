@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "description": "Exercise output assertions and workspace cleanup through the public test command.",
-  "work_dir": "${fixture_root}/work",
   "setup": [
     {
       "name": "seed_disposable_artifacts",

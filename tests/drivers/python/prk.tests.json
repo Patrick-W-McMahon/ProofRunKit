@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "description": "Run a Python test directly and through pytest without embedding Python.",
+  "variables": {
+    "python": "python"
+  },
+  "defaults": {
+    "timeout_ms": 30000,
+    "env": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"
+    }
+  },
+  "tests": [
+    {
+      "name": "python.file",
+      "command": [
+        "${python}",
+        "test_totals.py"
+      ],
+      "expect_stdout": "total: 7",
+      "expect_stderr": "checked subtotal and tax"
+    },
+    {
+      "name": "python.pytest",
+      "command": [
+        "${python}",
+        "-m",
+        "pytest",
+        "-q",
+        "-s",
+        "-p",
+        "no:cacheprovider",
+        "test_totals.py"
+      ],
+      "expect_stdout": "total: 7[\\s\\S]*1 passed",
+      "expect_stderr": "checked subtotal and tax"
+    }
+  ]
+}

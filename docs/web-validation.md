@@ -4,7 +4,7 @@ Use `prk test` to run [HTML-Validate](https://html-validate.org/) for markup
 and document structure and [Stylelint](https://stylelint.io/) for CSS syntax
 and configured rules. The example checks closing-tag order and the heading
 hierarchy in HTML, plus invalid hex colors and empty CSS blocks. This does
-not test rendered layout or browser behavior.
+not test rendered layout or browser behavior; use the [Chrome example](browser-tests.md) for that.
 
 ## Run the example
 

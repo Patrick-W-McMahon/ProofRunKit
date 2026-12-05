@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "description": "Verify rendered fixture layout using an installed Chrome (headless).",
+  "variables": {
+    "node": "node",
+    "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "expected_width": "240",
+    "selector": "#card",
+    "wait_ms": "1000"
+  },
+  "tests": [
+    {
+      "name": "browser.card",
+      "command": [
+        "${node}",
+        "check-card.mjs",
+        "${chrome}",
+        "${expected_width}",
+        "${selector}",
+        "${wait_ms}"
+      ],
+      "make_dirs": "${work_dir}/tmp",
+      "env": {
+        "TMPDIR": "${work_dir}/tmp",
+        "TEMP": "${work_dir}/tmp",
+        "TMP": "${work_dir}/tmp"
+      },
+      "timeout_ms": 20000,
+      "expect_stdout": "Chrome rendered the card: width="
+    }
+  ]
+}

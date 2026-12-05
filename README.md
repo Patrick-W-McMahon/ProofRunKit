@@ -99,7 +99,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 ### Web
 
 - [x] Browser-free HTML and CSS validation and structure checks ([guide](docs/web-validation.md))
-- [ ] Browser-driven HTML and CSS checks via Chrome ([#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) — Planned
+- [x] Browser-driven HTML and CSS checks via headless Chrome ([guide](docs/browser-tests.md))
 
 ### Wrapping existing suites
 
@@ -173,7 +173,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | TypeScript | Type-check with `tsc --noEmit`; run via Node.js type stripping or compiled JS; wrap Vitest | `tsc`, Node.js, Vitest | Supported ([guide](docs/typescript-tests.md)) |
 | Lua | Kit-authored tests loaded by the embedded, sandboxed interpreter | Lua 5.4.9 | Done ([#9](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/9)) |
 | Python | Run files or pytest through `prk test` | External Python; pytest for pytest suites | Supported ([guide](docs/python-tests.md)) |
-| HTML and CSS | Markup structure and CSS validation | HTML-Validate, Stylelint | Static checks supported ([guide](docs/web-validation.md)); browser checks tracked in [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20) |
+| HTML and CSS | Markup structure and CSS validation | HTML-Validate, Stylelint | [Static validation](docs/web-validation.md) and [headless Chrome checks](docs/browser-tests.md) |
 
 Lua and JavaScript test scripts, the C/C++ and Assembly drivers, and external Python, pytest, Node.js, and Vitest commands are available today. Other dedicated runtimes and drivers are planned.
 

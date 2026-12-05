@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "description": "Experimental Windows Go build, test, and run with an existing toolchain.",
+  "variables": {
+    "compiler": "go"
+  },
+  "defaults": {
+    "timeout_ms": 180000,
+    "env": {
+      "GOCACHE": "${work_dir}/go-cache",
+      "GOMODCACHE": "${work_dir}/go-mod-cache",
+      "GOTMPDIR": "${work_dir}/tmp",
+      "GOTOOLCHAIN": "local",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOENV": "off",
+      "GOWORK": "off",
+      "CGO_ENABLED": "0",
+      "GOFLAGS": "",
+      "GOOS": "windows",
+      "GOARCH": "amd64"
+    }
+  },
+  "setup": [
+    {
+      "name": "go.build",
+      "make_dirs": [
+        "${work_dir}/bin",
+        "${work_dir}/tmp"
+      ],
+      "command": [
+        "${compiler}",
+        "build",
+        "-o",
+        "${work_dir}/bin/go-example.exe",
+        "."
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "go.run",
+      "cwd": "${work_dir}",
+      "command": [
+        "${work_dir}/bin/go-example.exe"
+      ],
+      "expect_files": [
+        {
+          "path": "bin/go-example.exe"
+        }
+      ],
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "^checked subtotal and tax"
+    },
+    {
+      "name": "go.run-nonzero",
+      "command": [
+        "${work_dir}/bin/go-example.exe",
+        "nonzero"
+      ],
+      "expect_exit_code": 7,
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "^checked subtotal and tax"
+    },
+    {
+      "name": "go.test-json",
+      "command": [
+        "${compiler}",
+        "test",
+        "-json",
+        "-count=1",
+        "."
+      ],
+      "expect_stdout": "\"Action\":\"pass\".*\"Test\":\"TestTotal\""
+    },
+    {
+      "name": "go.compiler-diagnostic",
+      "command": [
+        "${compiler}",
+        "build",
+        "-tags",
+        "prk_broken",
+        "-o",
+        "${work_dir}/bin/go-broken.exe",
+        "."
+      ],
+      "expect_exit_code": 1,
+      "expect_output": "broken\\.go:\\d+:\\d+:.*cannot use"
+    }
+  ]
+}

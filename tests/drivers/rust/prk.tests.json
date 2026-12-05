@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "description": "Experimental Windows Rust build and run using an existing MSVC-target rustc.",
+  "variables": {
+    "compiler": "rustc",
+    "target": "x86_64-pc-windows-msvc"
+  },
+  "defaults": {
+    "timeout_ms": 90000,
+    "env": {
+      "RUSTUP_AUTO_INSTALL": "0"
+    }
+  },
+  "setup": [
+    {
+      "name": "rust.build",
+      "cwd": "${work_dir}",
+      "make_dirs": "${work_dir}/bin",
+      "command": [
+        "${compiler}",
+        "--edition",
+        "2021",
+        "--target",
+        "${target}",
+        "--error-format=json",
+        "${config_dir}/main.rs",
+        "-o",
+        "${work_dir}/bin/rust-example.exe"
+      ],
+      "expect_stderr": "\"level\":\"warning\".*unused_fixture_value|\"message\":\"unused variable.*\"level\":\"warning\"",
+      "expect_files": [
+        {
+          "path": "bin/rust-example.exe"
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "rust.run",
+      "command": [
+        "${work_dir}/bin/rust-example.exe"
+      ],
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "^checked subtotal and tax"
+    },
+    {
+      "name": "rust.run-nonzero",
+      "command": [
+        "${work_dir}/bin/rust-example.exe",
+        "nonzero"
+      ],
+      "expect_exit_code": 7,
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "^checked subtotal and tax"
+    },
+    {
+      "name": "rust.compiler-diagnostic",
+      "command": [
+        "${compiler}",
+        "--edition",
+        "2021",
+        "--target",
+        "${target}",
+        "--error-format=json",
+        "${config_dir}/broken.rs",
+        "-o",
+        "${work_dir}/bin/rust-broken.exe"
+      ],
+      "expect_exit_code": 1,
+      "expect_stderr": "\"code\":\"E0308\""
+    }
+  ]
+}

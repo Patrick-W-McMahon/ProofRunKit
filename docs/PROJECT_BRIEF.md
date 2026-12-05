@@ -41,6 +41,7 @@ ProofRunKit is not an in-process compiler. It drives real toolchains and runtime
 | Python | Run on the system Python; wrap pytest. |
 | C# | [Build and run with the installed .NET SDK](dotnet-tests.md); verify compiler warnings and errors, executable output artifacts, process output, and exit codes. |
 | Java | [Compile with the installed JDK and run the generated classes](java-tests.md) on Windows; artifacts stay outside the runner. |
+| Rust and Go | [Opt-in external compiler examples](experimental-compiler-examples.md); Windows verification pending. |
 | HTML and CSS | [Static validation and structure checks](web-validation.md) with HTML-Validate and Stylelint. [Browser-driven Chrome checks](browser-tests.md) run separately. |
 
 ## Test kinds to wrap eventually

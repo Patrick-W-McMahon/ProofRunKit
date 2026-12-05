@@ -11,27 +11,21 @@ function run(config, args = []) {
 
 prk.describe('config_contract', () => {
     const invalid = [
-    [
-        "wrong-version",
-        "schema_version: expected 1"
-    ],
-    [
-        "no-command",
-        "tests[0] (a): needs exactly one of 'run' or 'command'"
-    ],
-    [
-        "duplicate-name",
-        "tests[0]: duplicate entry name 'a'"
-    ],
-    [
-        "bad-stderr",
-        "expect_stderr: expected a string"
-    ],
-    [
-        "long-name",
-        "tests[0].name:"
-    ]
-];
+        ["malformed-json","not valid JSON"],
+        ["array-root","expected an object"],
+        ["unknown-root-field","unknown key 'test'"],
+        ["space-in-name","tests[0].name:"],
+        ["empty-run","must not be empty"],
+        ["unknown-entry-field","unknown key 'colour'"],
+        ["out-of-range-exit","expect_exit_code"],
+        ["non-string-env","env.A"],
+        ["non-string-runner","runner: expected a non-empty string"],
+        ["wrong-version","schema_version: expected 1"],
+        ["no-command","tests[0] (a): needs exactly one of 'run' or 'command'"],
+        ["duplicate-name","tests[0]: duplicate entry name 'a'"],
+        ["bad-stderr","expect_stderr: expected a string"],
+        ["long-name","tests[0].name:"],
+    ];
     for (const [name, diagnostic] of invalid) {
         prk.addTest('rejects_' + name, () => {
             const result = run(name);

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "description": "Compile and run a C# program with the external .NET SDK.",
+  "variables": {
+    "dotnet": "dotnet"
+  },
+  "defaults": {
+    "env": {
+      "DOTNET_CLI_HOME": "${work_dir}/dotnet-home",
+      "DOTNET_NOLOGO": "1",
+      "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+      "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1",
+      "NUGET_PACKAGES": "${work_dir}/packages",
+      "TEMP": "${work_dir}/tmp",
+      "TMP": "${work_dir}/tmp",
+      "MSBUILDDISABLENODEREUSE": "1"
+    },
+    "timeout_ms": 90000
+  },
+  "setup": [
+    {
+      "name": "dotnet.build",
+      "make_dirs": "${work_dir}/tmp",
+      "command": [
+        "${dotnet}",
+        "build",
+        "${config_dir}/Hello.csproj",
+        "--nologo",
+        "--disable-build-servers",
+        "--no-incremental",
+        "--artifacts-path",
+        "${work_dir}/artifacts",
+        "--output",
+        "${work_dir}/Hello",
+        "-p:NuGetAudit=false",
+        "-p:RestoreConfigFile=${config_dir}/NuGet.Config"
+      ],
+      "expect_stdout": "warning CS1030:.*prk-build-warning",
+      "expect_files": [
+        {
+          "path": "Hello/Hello.dll"
+        },
+        {
+          "path": "Hello/Hello.runtimeconfig.json"
+        }
+      ],
+      "cwd": "${work_dir}"
+    }
+  ],
+  "tests": [
+    {
+      "name": "dotnet.run",
+      "command": [
+        "${dotnet}",
+        "${work_dir}/Hello/Hello.dll"
+      ],
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "^checked subtotal and tax",
+      "cwd": "${work_dir}"
+    },
+    {
+      "name": "dotnet.run-nonzero",
+      "command": [
+        "${dotnet}",
+        "${work_dir}/Hello/Hello.dll",
+        "nonzero"
+      ],
+      "expect_exit_code": 7,
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "^checked subtotal and tax",
+      "cwd": "${work_dir}"
+    },
+    {
+      "name": "dotnet.compiler-diagnostic",
+      "command": [
+        "${dotnet}",
+        "build",
+        "${config_dir}/Broken.csproj",
+        "--nologo",
+        "--disable-build-servers",
+        "--no-incremental",
+        "--artifacts-path",
+        "${work_dir}/artifacts",
+        "--output",
+        "${work_dir}/Broken",
+        "-p:NuGetAudit=false",
+        "-p:RestoreConfigFile=${config_dir}/NuGet.Config"
+      ],
+      "expect_exit_code": 1,
+      "expect_stdout": "error CS0029:",
+      "cwd": "${work_dir}"
+    }
+  ]
+}

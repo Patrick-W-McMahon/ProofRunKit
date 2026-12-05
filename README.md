@@ -24,16 +24,19 @@ A single high-performance test executable, compiled once. Tests change; the bina
   <img src="docs/assets/logos/cplusplus.svg" alt="C++" height="88">
   <img src="docs/assets/logos/assembly.svg" alt="Assembly" height="88">
 </p>
-<p align="center"><sub>Planned</sub></p>
+<p align="center"><sub>External toolchains and validators</sub></p>
 <p align="center">
-  <img src="docs/assets/logos/csharp.svg" alt="C# (planned)" height="72">
-  <img src="docs/assets/logos/java.svg" alt="Java (planned)" height="72">
+  <img src="docs/assets/logos/csharp.svg" alt="C# (external)" height="72">
   <img src="docs/assets/logos/python.svg" alt="Python (external)" height="72">
-  <img src="docs/assets/logos/typescript.svg" alt="TypeScript (planned)" height="72">
-  <img src="docs/assets/logos/go.svg" alt="Go (planned)" height="72">
-  <img src="docs/assets/logos/rust.svg" alt="Rust (planned)" height="72">
+  <img src="docs/assets/logos/typescript.svg" alt="TypeScript (external)" height="72">
   <img src="docs/assets/logos/html5.svg" alt="HTML (external validator)" height="72">
   <img src="docs/assets/logos/css.svg" alt="CSS (external validator)" height="72">
+</p>
+<p align="center"><sub>Planned</sub></p>
+<p align="center">
+  <img src="docs/assets/logos/java.svg" alt="Java (planned)" height="72">
+  <img src="docs/assets/logos/go.svg" alt="Go (planned)" height="72">
+  <img src="docs/assets/logos/rust.svg" alt="Rust (planned)" height="72">
 </p>
 
 **[⬇ Install ProofRunKit](INSTALL.md)**: Windows x64 MSI (v0.1.1). Other platforms are coming soon.
@@ -164,7 +167,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | Language | How it's tested | Toolchain | Status |
 | --- | --- | --- | --- |
 | C and C++ | Compile, then run the produced binary and check exit code, output, and timing | gcc, clang, MSVC `cl` | Done ([#14](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/14), [docs/c-cpp-driver.md](docs/c-cpp-driver.md)) |
-| C# | Build, then run the produced program | `dotnet` | Planned ([#15](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/15)) |
+| C# | Build, then run the produced program | External .NET SDK | Supported ([guide](docs/dotnet-tests.md)) |
 | Java | Compile with `javac`, then run with `java` or `java -jar` | JDK (`JAVA_HOME` / `PATH`) | Planned ([#44](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/44)) |
 | Rust | `cargo build` / `cargo test` or `rustc`, then run artifacts | `rustc`, `cargo`, rustup (MSVC target on Windows) | Planned ([#45](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/45)) |
 | Go | `go build` / `go test -json`, then run artifacts | Go (`GOROOT` / `PATH`) | Planned ([#46](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/46)) |
@@ -175,7 +178,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | Python | Run files or pytest through `prk test` | External Python; pytest for pytest suites | Supported ([guide](docs/python-tests.md)) |
 | HTML and CSS | Markup structure and CSS validation | HTML-Validate, Stylelint | [Static validation](docs/web-validation.md) and [headless Chrome checks](docs/browser-tests.md) |
 
-Lua and JavaScript test scripts, the C/C++ and Assembly drivers, and external Python, pytest, Node.js, and Vitest commands are available today. Other dedicated runtimes and drivers are planned.
+Lua and JavaScript test scripts, the C/C++ and Assembly drivers, and external Python, pytest, Node.js, Vitest, and .NET commands are available today. Other dedicated runtimes and drivers are planned.
 
 ## Platform support
 

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "description": "Exercise a real deadline and confirm the following command still runs.",
+  "tests": [
+    {
+      "name": "deadline",
+      "command": [
+        "${child}",
+        "sleep",
+        "5000"
+      ],
+      "timeout_ms": 200
+    },
+    {
+      "name": "after_deadline",
+      "command": [
+        "${child}",
+        "exit",
+        "0"
+      ],
+      "expect_stdout": "^out",
+      "expect_stderr": "^err"
+    }
+  ]
+}

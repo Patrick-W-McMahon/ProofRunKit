@@ -33,10 +33,10 @@ A single high-performance test executable, compiled once. Tests change; the bina
   <img src="docs/assets/logos/html5.svg" alt="HTML (external validator)" height="72">
   <img src="docs/assets/logos/css.svg" alt="CSS (external validator)" height="72">
 </p>
-<p align="center"><sub>Planned</sub></p>
+<p align="center"><sub>Experimental</sub></p>
 <p align="center">
-  <img src="docs/assets/logos/go.svg" alt="Go (planned)" height="72">
-  <img src="docs/assets/logos/rust.svg" alt="Rust (planned)" height="72">
+  <img src="docs/assets/logos/go.svg" alt="Go (experimental)" height="72">
+  <img src="docs/assets/logos/rust.svg" alt="Rust (experimental)" height="72">
 </p>
 
 **[⬇ Install ProofRunKit](INSTALL.md)**: Windows x64 MSI (v0.1.1). Other platforms are coming soon.
@@ -89,8 +89,8 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 - [x] C and C++ via gcc, clang, and MSVC `cl` ([#14](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/14)) — Done (`prk.compile`: gcc, clang, and `cl` from PATH or vswhere/vcvarsall; executables, objects, static and shared libraries; parsed diagnostics; [docs/c-cpp-driver.md](docs/c-cpp-driver.md))
 - [ ] C# via `dotnet` ([#15](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/15)) — Planned
 - [x] Build and run Java via `javac` and `java` ([#44](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/44), [guide](docs/java-tests.md)) - Done on Windows
-- [ ] Rust via `rustc` and `cargo` ([#45](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/45)) — Planned
-- [ ] Go via `go build` and `go test` ([#46](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/46)) — Planned
+- [ ] Rust external compiler workflow ([#45](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/45), [example](docs/experimental-compiler-examples.md)) - Experimental; Windows verification pending
+- [ ] Go external compiler workflow ([#46](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/46), [example](docs/experimental-compiler-examples.md)) - Experimental; Windows verification pending
 - [x] Assembly: assemble, link, execute, and check exit code and output, with `ml64` / `ml` on Windows and GAS or NASM elsewhere ([#16](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/16)) — Done (`prk.assemble`: MASM from PATH or vswhere/vcvarsall, GAS, NASM; parsed diagnostics; link with `prk.compile`; [docs/asm-driver.md](docs/asm-driver.md))
 
 ### Script runtimes
@@ -169,8 +169,8 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | C and C++ | Compile, then run the produced binary and check exit code, output, and timing | gcc, clang, MSVC `cl` | Done ([#14](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/14), [docs/c-cpp-driver.md](docs/c-cpp-driver.md)) |
 | C# | Build, then run the produced program | External .NET SDK | Supported ([guide](docs/dotnet-tests.md)) |
 | Java | Compile with `javac`, then run with `java` or `java -jar` | JDK (`JAVA_HOME` / `PATH`) | Supported on Windows ([guide](docs/java-tests.md)) |
-| Rust | `cargo build` / `cargo test` or `rustc`, then run artifacts | `rustc`, `cargo`, rustup (MSVC target on Windows) | Planned ([#45](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/45)) |
-| Go | `go build` / `go test -json`, then run artifacts | Go (`GOROOT` / `PATH`) | Planned ([#46](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/46)) |
+| Rust | Build with rustc and run the binary | rustup or rustc (MSVC target) | Experimental ([example](docs/experimental-compiler-examples.md)); not verified on Windows |
+| Go | Build, run go test -json, and run the binary | Go (GOROOT or PATH) | Experimental ([example](docs/experimental-compiler-examples.md)); not verified on Windows |
 | Assembly | Assemble, link, execute, and check exit code and output | `ml64` / `ml` (Windows), GAS, NASM | Done ([#16](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/16), [docs/asm-driver.md](docs/asm-driver.md)) |
 | JavaScript | Kit-authored tests in QuickJS-ng; existing suites via Node.js | QuickJS-ng, Node.js, `node:test`, Vitest | Kit-authored tests done ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/11)); external Node.js supported ([guide](docs/node-tests.md)) |
 | TypeScript | Type-check with `tsc --noEmit`; run via Node.js type stripping or compiled JS; wrap Vitest | `tsc`, Node.js, Vitest | Supported ([guide](docs/typescript-tests.md)) |

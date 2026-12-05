@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "description": "Compile and run Java with an external Windows JDK.",
+  "variables": {
+    "javac": "javac",
+    "java": "java"
+  },
+  "defaults": {
+    "timeout_ms": 30000,
+    "env": {
+      "JAVA_TOOL_OPTIONS": "",
+      "JDK_JAVA_OPTIONS": "",
+      "JDK_JAVAC_OPTIONS": "",
+      "_JAVA_OPTIONS": ""
+    }
+  },
+  "setup": [
+    {
+      "name": "java.compile",
+      "cwd": "${work_dir}/classes",
+      "clean_dirs": "${work_dir}/classes",
+      "command": [
+        "${javac}",
+        "-J-Duser.language=en",
+        "-J-Duser.country=US",
+        "-Xlint:deprecation",
+        "-d",
+        ".",
+        "${config_dir}/Hello.java"
+      ],
+      "expect_stderr": "warning:.*deprecated",
+      "expect_files": [
+        {
+          "path": "Hello.class"
+        },
+        {
+          "path": "LegacyTotal.class"
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "java.run",
+      "command": [
+        "${java}",
+        "-cp",
+        "${work_dir}/classes",
+        "Hello"
+      ],
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "checked subtotal and tax"
+    },
+    {
+      "name": "java.run-nonzero",
+      "command": [
+        "${java}",
+        "-cp",
+        "${work_dir}/classes",
+        "Hello",
+        "nonzero"
+      ],
+      "expect_exit_code": 7,
+      "expect_stdout": "^total: 7",
+      "expect_stderr": "checked subtotal and tax"
+    },
+    {
+      "name": "java.compiler-diagnostic",
+      "cwd": "${work_dir}/broken",
+      "clean_dirs": "${work_dir}/broken",
+      "command": [
+        "${javac}",
+        "-J-Duser.language=en",
+        "-J-Duser.country=US",
+        "-d",
+        ".",
+        "${config_dir}/Broken.java"
+      ],
+      "expect_exit_code": 1,
+      "expect_stderr": "error: incompatible types",
+      "expect_files": [
+        {
+          "path": "Broken.class",
+          "exists": false
+        }
+      ]
+    }
+  ]
+}

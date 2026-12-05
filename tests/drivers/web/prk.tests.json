@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "description": "Run HTML and CSS validators on local files without a browser.",
+  "variables": {
+    "node": "node",
+    "html_validator": "./node_modules/html-validate/bin/html-validate.mjs",
+    "css_validator": "./node_modules/stylelint/bin/stylelint.mjs",
+    "html_file": "page.html",
+    "css_file": "page.css"
+  },
+  "defaults": {
+    "timeout_ms": 30000,
+    "env": {
+      "NO_COLOR": "1"
+    }
+  },
+  "tests": [
+    {
+      "name": "web.html",
+      "command": [
+        "${node}",
+        "${html_validator}",
+        "--config",
+        "html-validate.json",
+        "--formatter",
+        "stylish",
+        "${html_file}"
+      ]
+    },
+    {
+      "name": "web.css",
+      "command": [
+        "${node}",
+        "${css_validator}",
+        "--config",
+        "stylelint.json",
+        "--formatter",
+        "string",
+        "${css_file}"
+      ]
+    }
+  ]
+}

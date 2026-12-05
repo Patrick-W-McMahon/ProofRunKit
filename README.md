@@ -32,8 +32,8 @@ A single high-performance test executable, compiled once. Tests change; the bina
   <img src="docs/assets/logos/typescript.svg" alt="TypeScript (planned)" height="72">
   <img src="docs/assets/logos/go.svg" alt="Go (planned)" height="72">
   <img src="docs/assets/logos/rust.svg" alt="Rust (planned)" height="72">
-  <img src="docs/assets/logos/html5.svg" alt="HTML (planned)" height="72">
-  <img src="docs/assets/logos/css.svg" alt="CSS (planned)" height="72">
+  <img src="docs/assets/logos/html5.svg" alt="HTML (external validator)" height="72">
+  <img src="docs/assets/logos/css.svg" alt="CSS (external validator)" height="72">
 </p>
 
 **[⬇ Install ProofRunKit](INSTALL.md)**: Windows x64 MSI (v0.1.1). Other platforms are coming soon.
@@ -98,7 +98,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 
 ### Web
 
-- [ ] HTML and CSS validation and structure checks ([#19](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/19)) — Planned
+- [x] Browser-free HTML and CSS validation and structure checks ([guide](docs/web-validation.md))
 - [ ] Browser-driven HTML and CSS checks via Chrome ([#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) — Planned
 
 ### Wrapping existing suites
@@ -173,7 +173,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | TypeScript | Type-check with `tsc --noEmit`; run via Node.js type stripping or compiled JS; wrap Vitest | `tsc`, Node.js, Vitest | Supported ([guide](docs/typescript-tests.md)) |
 | Lua | Kit-authored tests loaded by the embedded, sandboxed interpreter | Lua 5.4.9 | Done ([#9](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/9)) |
 | Python | Run files or pytest through `prk test` | External Python; pytest for pytest suites | Supported ([guide](docs/python-tests.md)) |
-| HTML and CSS | Validation and structure checks; browser-driven checks later | Static checkers; Chrome | Planned ([#19](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/19), [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) |
+| HTML and CSS | Markup structure and CSS validation | HTML-Validate, Stylelint | Static checks supported ([guide](docs/web-validation.md)); browser checks tracked in [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20) |
 
 Lua and JavaScript test scripts, the C/C++ and Assembly drivers, and external Python, pytest, Node.js, and Vitest commands are available today. Other dedicated runtimes and drivers are planned.
 

@@ -1,0 +1,5 @@
+prk.add_test("lua_selected", function()
+    prk.expect_contains("${work_dir}", "nested-full-contract")
+end, { tags = { "selected" } })
+
+prk.add_test("lua_unselected", function() error("tag selection ignored") end)

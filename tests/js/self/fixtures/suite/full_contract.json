@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "description": "Verify the full suite configuration through the installed command.",
+  "variables": {
+    "selected_runner": [
+      "${build_dir}/does-not-exist",
+      "${prk}"
+    ]
+  },
+  "runner": "${selected_runner}",
+  "work_dir": "${build_dir}/nested-full-contract",
+  "defaults": {
+    "env": {
+      "PRK_CONFIG_SAMPLE": "from-default"
+    },
+    "timeout_ms": 10000
+  },
+  "setup": [
+    {
+      "name": "create_workspace",
+      "command": [
+        "${child}",
+        "exit",
+        "7"
+      ],
+      "expect_exit_code": 7,
+      "report": "none",
+      "expect_stdout": "^out\\r?\\n$",
+      "expect_stderr": "^err\\r?\\n$",
+      "make_dirs": [
+        "${work_dir}/case-cwd",
+        "${work_dir}/second-dir"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "default_environment",
+      "command": [
+        "${child}",
+        "env",
+        "PRK_CONFIG_SAMPLE"
+      ],
+      "expect_stdout": "^from-default\\r?\\n$"
+    },
+    {
+      "name": "entry_environment",
+      "command": [
+        "${child}",
+        "env",
+        "PRK_CONFIG_SAMPLE"
+      ],
+      "env": {
+        "PRK_CONFIG_SAMPLE": "from-entry"
+      },
+      "expect_stdout": "^from-entry\\r?\\n$"
+    },
+    {
+      "name": "created_working_directory",
+      "command": [
+        "${child}",
+        "cwd"
+      ],
+      "cwd": "${work_dir}/case-cwd",
+      "skip_unless": "${work_dir}/second-dir",
+      "expect_stdout": "case-cwd\\r?\\n$"
+    },
+    {
+      "name": "two_scripts",
+      "run": [
+        "full_fixture.lua.in",
+        "full_fixture.js.in"
+      ],
+      "args": [
+        "--tag",
+        "selected"
+      ],
+      "template": true,
+      "report": "json"
+    }
+  ]
+}

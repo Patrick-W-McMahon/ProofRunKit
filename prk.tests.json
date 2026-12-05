@@ -128,6 +128,7 @@
       "cwd": "${work_dir}/report-contract/unwritable_json_beats_failed_test", "clean_dirs": "${work_dir}/report-contract/unwritable_json_beats_failed_test", "expect_exit_code": 5 },
     { "name": "self.license_rtf", "run": "tests/js/self/license_rtf_test.js.in", "template": true,
       "cwd": "${work_dir}/license-rtf", "clean_dirs": "${work_dir}/license-rtf" },
+    { "name": "self.full_config", "run": "tests/js/self/full_config_test.js.in", "template": true, "cwd": "${tool_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "self.config_contract", "run": "tests/js/self/config_contract_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.registry_runner", "run": "tests/js/self/registry_runner_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.timeout_contract", "run": "tests/js/self/timeout_contract_test.js.in", "template": true, "cwd": "${tool_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },

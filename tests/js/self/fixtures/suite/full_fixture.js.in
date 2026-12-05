@@ -1,0 +1,5 @@
+prk.addTest("js_selected", () => {
+    prk.expectContains("${work_dir}", "nested-full-contract");
+}, {tags: ["selected"]});
+
+prk.addTest("js_unselected", () => prk.failTest("tag selection ignored"));

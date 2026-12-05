@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+prk.addTest('suite.full_config_reaches_child_processes', () => {
+    const result = prk.runProcess({
+        program: './proofrunkit',
+        args: ['test', '--json', '--config', '${self_fixtures}/suite/full_contract.json',
+               '--var', 'child=${selftest_dir}/prk_spawn_child${exe}',
+               '--build-dir', '${work_dir}'],
+        env: {PRK_OFFLINE: '1'},
+        timeoutMs: 60000,
+    });
+    prk.expectExitCode(result, 0);
+    const report = JSON.parse(result.stdout);
+    prk.expectDeepEqual(report.summary, {total: 5, passed: 5, failed: 0, skipped: 0});
+    prk.expectDeepEqual(report.tests.map(test => test.name), [
+        'default_environment', 'entry_environment', 'created_working_directory',
+        'two_scripts/lua_selected', 'two_scripts/js_selected',
+    ]);
+});

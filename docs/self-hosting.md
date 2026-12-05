@@ -206,7 +206,7 @@ the behaviour now.
 | `update.reports_lookup_failures` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
 | `update.version_reports_release` | Partly | tests/js/self/cli_test.js.in `cli.version_line_in_every_spelling` (offline line); the release line needs fake HTTP. |
 | `suite.parses_full_config` | Partly | prk.tests.json itself and the fixture configs in tests/js/self/fixtures/suite; the full schema matrix is C++ only. |
-| `suite.rejects_invalid_configs` | Partly | tests/js/self/reporting_cli_test.js.in `suite.config_and_usage_errors` (unknown key, exit 4); `self.config_contract` also verifies schema, missing commands, duplicate names, invalid field types, and long names. Direct parser checks remain. |
+| `suite.rejects_invalid_configs` | Partly | tests/js/self/reporting_cli_test.js.in `suite.config_and_usage_errors` (unknown key, exit 4); `self.config_contract` also verifies parser diagnostics for malformed JSON, invalid roots and schema versions, missing or empty commands, duplicate or invalid names, unknown keys, out-of-range exits, and wrong field types. Direct C++ parser and name-helper checks remain. |
 | `suite.expands_variables` | Partly | Every `${...}` in prk.tests.json and the template fixture; `self.config_contract` checks literal dollar escapes and diagnostics for a malformed expression. |
 | `suite.resolves_variables` | Partly | prk.tests.json path lists (bin_dir, selftest_dir, tool_dir) and tests/js/self/reporting_cli_test.js.in (unset → skipped); `self.config_contract` also checks cycles, fallback paths, nested resolution and CLI overrides. |
 | `suite.joins_paths` | Internal only | Pure path helper. |

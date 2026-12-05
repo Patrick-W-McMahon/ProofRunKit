@@ -47,11 +47,22 @@ PATH feature, and silent flags stay in first-party authoring under
 
 ### Unsigned packages (#41)
 
-The installer and the installed `proofrunkit.exe` are not code-signed. Norton,
-Microsoft SmartScreen, and similar tools may still warn on first run even when
-the binary itself is kept stable (#22). Signing options (Azure Artifact Signing,
-an OV or EV certificate) remain on #41 and need an explicit spending OK before
-anything is purchased.
+**Decision: defer code signing.** The installer and the installed
+`proofrunkit.exe` ship unsigned for now. Norton, Microsoft SmartScreen, or local
+security policy may warn or block execution even when the binary is kept stable
+([#22](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/22)). The published
+SHA-256 checksum verifies the download against the release's checksum; it does
+not give the binary a trusted publisher identity.
+
+| Option | Tradeoff |
+| --- | --- |
+| Defer signing (current choice) | No cost or signing infrastructure. The MSI and executable remain unsigned. |
+| [Azure Artifact Signing](https://azure.microsoft.com/en-us/products/artifact-signing) | Managed certificates and keys. Microsoft lists Basic at US$9.99/month; check current terms and identity eligibility before adopting it. |
+| [OV code-signing certificate](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | A commercial certificate identifies the publisher. Validation, renewal, and secure key custody are required; pricing depends on the provider. |
+| [EV code-signing certificate](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation) | More intensive identity validation, typically at higher cost. Microsoft no longer grants immediate SmartScreen reputation simply because a signature uses EV. |
+
+Revisit signing separately if distribution needs change. No subscription,
+certificate purchase, or signing deployment is approved by this decision.
 
 ## UpgradeCode
 

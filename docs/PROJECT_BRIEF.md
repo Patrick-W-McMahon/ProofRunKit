@@ -37,7 +37,7 @@ ProofRunKit is not an in-process compiler. It drives real toolchains and runtime
 | --- | --- |
 | Compiled languages (C, C++, C#, Java, Rust, Go) | Shell out to `gcc`, `clang`, `cl`, `dotnet`, `javac`, `rustc` / `cargo`, or `go`; capture diagnostics, exit codes, and produced objects; then run the produced binaries and check their behavior. |
 | Assembly | Assemble with `ml64` / `ml` (Windows), GAS, or NASM; link; run; check exit code and output. |
-| JavaScript and TypeScript | Run on Node.js (and `tsc` for type checks); wrap `node:test` and Vitest. |
+| JavaScript and TypeScript | Run on Node.js, including type stripping; check types with `tsc --noEmit`; wrap `node:test` and Vitest. See the [Node.js](node-tests.md) and [TypeScript](typescript-tests.md) guides. |
 | Python | Run on the system Python; wrap pytest. |
 | HTML and CSS | Validation and structure checks, then browser-driven checks via Chrome. |
 

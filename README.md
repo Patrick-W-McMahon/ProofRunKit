@@ -4,6 +4,7 @@
 <p align="center">
   <a href="INSTALL.md"><img src="docs/assets/badge-install.svg" alt="Install on Windows x64"></a>
   <a href="LICENSE"><img src="docs/assets/badge-license.svg" alt="Apache 2.0"></a>
+  <a href="#platform-support"><img src="docs/assets/badge-windows.svg" alt="Windows tested first"></a>
   <img src="docs/assets/badge-status.svg" alt="Pre-alpha">
 </p>
 
@@ -58,7 +59,16 @@ External tools are not bundled. Each guide lists its prerequisites. Rust and Go 
 
 <img src="docs/assets/diagram-test-flow.svg" alt="Lua and JavaScript test scripts run in one reusable executable, which reports the results." width="100%">
 
-The compiled runner loads test scripts at runtime. For external tools, it captures output and exit codes without compiling the tests into the runner itself. See the [architecture diagram](docs/assets/diagram-architecture.svg), the [external toolchain diagram](docs/assets/diagram-hybrid-execution.svg), and the [architecture guide](docs/ARCHITECTURE.md).
+The compiled runner loads test scripts at runtime. For external tools, it captures output and exit codes without compiling the tests into the runner itself. See the [architecture guide](docs/ARCHITECTURE.md) for more detail.
+
+<details>
+<summary>View the architecture and toolchain diagrams</summary>
+
+<img src="docs/assets/diagram-architecture.svg" alt="C and C++ core with embedded Lua and QuickJS-ng, Assembly hot paths, and reporters." width="100%">
+
+<img src="docs/assets/diagram-hybrid-execution.svg" alt="External tools build or run the code; ProofRunKit checks diagnostics, exit codes, and output." width="100%">
+
+</details>
 
 ## Platform support
 

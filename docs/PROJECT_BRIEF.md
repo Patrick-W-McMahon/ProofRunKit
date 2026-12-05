@@ -39,7 +39,7 @@ ProofRunKit is not an in-process compiler. It drives real toolchains and runtime
 | Assembly | Assemble with `ml64` / `ml` (Windows), GAS, or NASM; link; run; check exit code and output. |
 | JavaScript and TypeScript | Run on Node.js, including type stripping; check types with `tsc --noEmit`; wrap `node:test` and Vitest. See the [Node.js](node-tests.md) and [TypeScript](typescript-tests.md) guides. |
 | Python | Run on the system Python; wrap pytest. |
-| HTML and CSS | [Static validation and structure checks](web-validation.md) with HTML-Validate and Stylelint. Browser-driven Chrome checks are separate. |
+| HTML and CSS | [Static validation and structure checks](web-validation.md) with HTML-Validate and Stylelint. [Browser-driven Chrome checks](browser-tests.md) run separately. |
 
 ## Test kinds to wrap eventually
 

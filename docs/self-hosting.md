@@ -1,11 +1,10 @@
 # Self-hosted testing: coverage map
 
-Status: done for the script-reachable cases ([#55](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/55),
+Status: script coverage continues to expand ([#55](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/55),
 [#84](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/84),
 [#96](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/96)). ProofRunKit tests itself with its own Lua and
 JavaScript test scripts, listed in [`prk.tests.json`](../prk.tests.json) and run by `prk test`
-([test-config.md](test-config.md)). The C++ self-test `proofrunkit_selftest` keeps only the cases that scripts cannot
-fully check, and it runs only through `prk test`.
+([test-config.md](test-config.md)). The C++ self-test `proofrunkit_selftest` remains in place and runs through `prk test`.
 
 ## Running everything through prk
 
@@ -35,9 +34,9 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 
 ## What is left
 
-1. The 20 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
+1. The 22 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
    remainder needs fakes (timeouts, failed starts, custom memory/instruction limits).
-2. The 52 **Internal only** cases stay in `proofrunkit_selftest` for good; they need the C ABI or injected services.
+2. The 50 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
 3. A new public function gets a prk script in `prk.tests.json` when scripts or the command line can reach it, and a
    C++ case only for the internals (CODE_STANDARDS.md).
 
@@ -46,8 +45,8 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 | Status | Cases | Where it runs now |
 | --- | ---: | --- |
 | Self-hosted | 89 | A prk script, or a `prk.tests.json` entry, checks the same behaviour. The C++ case was removed from `proofrunkit_selftest` (#96); the row below records what replaced it. |
-| Partly | 20 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
-| Internal only | 52 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
+| Partly | 22 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
+| Internal only | 50 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
 | **In `proofrunkit_selftest` now** | **72** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
 | **Mapped in total** | **161** | Every case the C++ self-test had before #96. |
 
@@ -62,13 +61,13 @@ the behaviour now.
 | `core.registry.registers_in_order_and_copies_names` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
 | `core.registry.rejects_duplicate_names` | Self-hosted | tests/js/self/cli_test.js.in `runner.script_problems_exit_4_or_2` |
 | `core.registry.rejects_invalid_arguments` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
-| `core.registry.grows_past_initial_capacity` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
+| `core.registry.grows_past_initial_capacity` | Partly | `self.registry_runner` registers 100 cases and verifies list and execution order. The native test still calls the C API directly. |
 | `core.registry.destroy_accepts_null` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
 | `core.runner.runs_in_order_and_counts_outcomes` | Self-hosted | tests/js/self/cli_test.js.in `runner.runs_in_order_and_counts_outcomes`; tests/lua/self/reports_test.lua |
 | `core.runner.filter_selects_matching_names` | Self-hosted | tests/js/self/cli_test.js.in `runner.filter_selects_matching_names`; tests/lua/self/tags_test.lua |
 | `core.runner.uses_injected_clock_for_elapsed_ticks` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
 | `core.runner.first_failure_message_is_kept` | Self-hosted | tests/js/self/cli_test.js.in `runner.keeps_the_first_failure_message` |
-| `core.runner.long_messages_are_truncated` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
+| `core.runner.long_messages_are_truncated` | Partly | `self.registry_runner` verifies the 511-byte ASCII limit in the JSON report and that the next case runs. The native test still verifies the buffer through a reporter callback. |
 | `core.runner.passes_user_state_and_runs_silently` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
 | `core.runner.rejects_null_registry` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
 | `core.runner.name_selection_rules` | Self-hosted | tests/js/self/cli_test.js.in `runner.filter_selects_matching_names`; tests/lua/self/tags_test.lua |

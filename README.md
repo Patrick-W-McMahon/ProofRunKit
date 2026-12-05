@@ -94,7 +94,7 @@ Checked boxes are Done. Unchecked boxes are In progress or Planned, as marked.
 
 - [x] Run Python and pytest as external commands ([guide](docs/python-tests.md))
 - [x] Run Node.js, `node:test`, and Vitest as external commands ([guide](docs/node-tests.md))
-- [ ] TypeScript: `tsc --noEmit` type-checking, Node.js type stripping or compiled JavaScript, and Vitest ([#47](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/47)) — Planned
+- [x] TypeScript: `tsc --noEmit`, Node.js type stripping, and Vitest ([guide](docs/typescript-tests.md))
 
 ### Web
 
@@ -153,7 +153,7 @@ The binary contains a C/C++ core (CLI, test registry and runner, process spawn, 
   <img src="docs/assets/diagram-architecture.svg" alt="Planned compiled core: CLI, test registry and runner, reporters, embedded Lua 5.4 and QuickJS-ng, a C/C++ core, and Assembly hot paths with a portable C fallback selected by CMake." width="100%">
 </p>
 
-ProofRunKit is not an in-process compiler. For compiled languages it shells out to a real toolchain, captures diagnostics, exit codes, and output files, then launches the produced binary (or test runner) to check behavior. Existing Python, pytest, Node.js, and Vitest suites can run as external commands. Dedicated TypeScript type-checking workflows are tracked separately.
+ProofRunKit is not an in-process compiler. For compiled languages it shells out to a real toolchain, captures diagnostics, exit codes, and output files, then launches the produced binary (or test runner) to check behavior. Existing Python, pytest, Node.js, and Vitest suites can run as external commands. TypeScript type-checking and direct execution also use external tools.
 
 <p align="center">
   <img src="docs/assets/diagram-hybrid-execution.svg" alt="Planned hybrid execution: compiled languages shell out to gcc, clang, MSVC cl, dotnet, javac, rustc, cargo, go, or assemblers; diagnostics, exit codes, and outputs are captured, then produced binaries are run. Script suites run on node, tsc, or python." width="100%">
@@ -170,7 +170,7 @@ ProofRunKit is not an in-process compiler. For compiled languages it shells out 
 | Go | `go build` / `go test -json`, then run artifacts | Go (`GOROOT` / `PATH`) | Planned ([#46](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/46)) |
 | Assembly | Assemble, link, execute, and check exit code and output | `ml64` / `ml` (Windows), GAS, NASM | Done ([#16](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/16), [docs/asm-driver.md](docs/asm-driver.md)) |
 | JavaScript | Kit-authored tests in QuickJS-ng; existing suites via Node.js | QuickJS-ng, Node.js, `node:test`, Vitest | Kit-authored tests done ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/11)); external Node.js supported ([guide](docs/node-tests.md)) |
-| TypeScript | Type-check with `tsc --noEmit`; run via Node.js type stripping or compiled JS; wrap Vitest | `tsc`, Node.js, Vitest | Planned ([#47](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/47)) |
+| TypeScript | Type-check with `tsc --noEmit`; run via Node.js type stripping or compiled JS; wrap Vitest | `tsc`, Node.js, Vitest | Supported ([guide](docs/typescript-tests.md)) |
 | Lua | Kit-authored tests loaded by the embedded, sandboxed interpreter | Lua 5.4.9 | Done ([#9](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/9)) |
 | Python | Run files or pytest through `prk test` | External Python; pytest for pytest suites | Supported ([guide](docs/python-tests.md)) |
 | HTML and CSS | Validation and structure checks; browser-driven checks later | Static checkers; Chrome | Planned ([#19](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/19), [#20](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/20)) |

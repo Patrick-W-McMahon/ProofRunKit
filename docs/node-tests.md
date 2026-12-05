@@ -30,7 +30,7 @@ prk test --config "$example/prk.tests.json" --json-file node-results.json
 The [example configuration](../tests/drivers/node/prk.tests.json) runs a
 standalone script, a `node:test` file, and a TypeScript test through Vitest.
 Use `--filter node.script` or `--filter node.test` to run those checks without
-installing Vitest. Running TypeScript with Vitest is not a separate type check.
+installing Vitest. Running TypeScript with Vitest is not a separate type check; see the [TypeScript guide](typescript-tests.md) to add one.
 
 ## Add your own tests
 

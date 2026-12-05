@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "description": "Check TypeScript with tsc, run it with Node.js, and run a Vitest TypeScript suite.",
+  "variables": {
+    "node": "node",
+    "tsc": "./node_modules/typescript/bin/tsc",
+    "vitest": "./node_modules/vitest/vitest.mjs",
+    "ts_source": "runtime-check.mts"
+  },
+  "defaults": {
+    "timeout_ms": 30000,
+    "env": {
+      "CI": "1",
+      "NO_COLOR": "1"
+    }
+  },
+  "tests": [
+    {
+      "name": "typescript.check",
+      "command": [
+        "${node}",
+        "${tsc}",
+        "--noEmit",
+        "--strict",
+        "--pretty",
+        "false",
+        "--target",
+        "es2022",
+        "--module",
+        "nodenext",
+        "${ts_source}"
+      ]
+    },
+    {
+      "name": "typescript.run",
+      "command": [
+        "${node}",
+        "runtime-check.mts"
+      ],
+      "expect_stdout": "typescript total: 7",
+      "expect_stderr": "typescript diagnostic"
+    },
+    {
+      "name": "typescript.vitest",
+      "command": [
+        "${node}",
+        "${vitest}",
+        "run",
+        "totals.test.ts"
+      ],
+      "expect_stdout": "vitest total: 7[\\s\\S]*1 passed",
+      "expect_stderr": "vitest diagnostic"
+    }
+  ]
+}

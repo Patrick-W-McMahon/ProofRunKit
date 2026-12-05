@@ -1,0 +1,37 @@
+// Coverage for #55. The native harness still checks the C ABI directly.
+const fixture = '${self_fixtures}/registry_fixture.js';
+
+function runPrk(args) {
+    return prk.runProcess({program: './proofrunkit', args, env: {PRK_OFFLINE: '1'}, timeoutMs: 60000});
+}
+
+prk.describe('registry_runner', () => {
+    prk.addTest('grows_and_keeps_registration_order', () => {
+        const expected = Array.from({length: 100}, (_, index) => 'registry.case_' + index);
+        const list = runPrk(['list', '--filter', 'registry.case_', fixture]);
+        prk.expectExitCode(list, 0);
+        prk.expectDeepEqual(list.stdout.trimEnd().split(/\r?\n/), expected, 'list order after registry growth');
+
+        const result = runPrk(['run', '--json', '--filter', 'registry.case_', fixture]);
+        prk.expectExitCode(result, 0);
+        const report = JSON.parse(result.stdout);
+        prk.expectDeepEqual(report.summary, {total: 100, passed: 100, failed: 0, skipped: 0});
+        prk.expectDeepEqual(report.tests.map(test => test.name), expected, 'run order after registry growth');
+    });
+
+    prk.addTest('truncates_a_long_failure_and_runs_the_next_test', () => {
+        const result = runPrk(['run', '--json', '--filter', 'runner.', fixture]);
+        prk.expectExitCode(result, 1);
+        const report = JSON.parse(result.stdout);
+        prk.expectDeepEqual(report.summary, {total: 2, passed: 1, failed: 1, skipped: 0});
+        const [failed, next] = report.tests;
+        prk.expectEqual(failed.name, 'runner.long_message');
+        prk.expectEqual(failed.outcome, 'failed');
+        // Fixture message is ASCII, so JS length also measures its byte length.
+        prk.expectEqual(failed.message.length, 511, 'reported failure fits PRK_MESSAGE_CAPACITY minus the terminator');
+        prk.expectContains(failed.message, 'keep-start:' + 'x'.repeat(16));
+        prk.expectFalse(failed.message.includes(':drop-end'), 'truncated suffix must not appear');
+        prk.expectEqual(next.name, 'runner.after_long_message');
+        prk.expectEqual(next.outcome, 'passed');
+    });
+});

@@ -130,6 +130,7 @@
       "cwd": "${work_dir}/license-rtf", "clean_dirs": "${work_dir}/license-rtf" },
     { "name": "self.config_contract", "run": "tests/js/self/config_contract_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.registry_runner", "run": "tests/js/self/registry_runner_test.js.in", "template": true, "cwd": "${tool_dir}" },
+    { "name": "self.timeout_contract", "run": "tests/js/self/timeout_contract_test.js.in", "template": true, "cwd": "${tool_dir}", "skip_unless": "${selftest_dir}/prk_spawn_child${exe}" },
     { "name": "self.reporting_cli", "run": "tests/js/self/reporting_cli_test.js.in", "template": true, "cwd": "${tool_dir}" },
     { "name": "self.compile", "run": "tests/lua/self/compile_test.lua.in", "template": true, "cwd": "${work_dir}/compile", "make_dirs": "${work_dir}/compile" },
     { "name": "js.compile", "run": "tests/js/compile_test.js.in", "template": true, "cwd": "${work_dir}/compile-js", "make_dirs": "${work_dir}/compile-js" },

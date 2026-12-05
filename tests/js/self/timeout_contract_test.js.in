@@ -1,0 +1,22 @@
+// #55: a real process timeout through the public suite runner.
+const resultDir = '${work_dir}/nested-timeout-contract';
+
+prk.addTest('suite.timeout_is_failure_and_next_command_runs', () => {
+    const result = prk.runProcess({
+        program: './proofrunkit',
+        args: ['test', '--json', '--config', '${self_fixtures}/suite/timeout_contract.json',
+               '--var', 'child=${selftest_dir}/prk_spawn_child${exe}',
+               '--var', 'work_dir=' + resultDir],
+        env: {PRK_OFFLINE: '1'},
+        timeoutMs: 120000,
+    });
+    prk.expectExitCode(result, 1);
+    const report = JSON.parse(result.stdout);
+    prk.expectDeepEqual(report.summary, {total: 2, passed: 1, failed: 1, skipped: 0});
+    const [deadline, next] = report.tests;
+    prk.expectEqual(deadline.name, 'deadline');
+    prk.expectEqual(deadline.outcome, 'failed');
+    prk.expectEqual(deadline.message, 'timed out');
+    prk.expectEqual(next.name, 'after_deadline');
+    prk.expectEqual(next.outcome, 'passed');
+});

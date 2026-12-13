@@ -52,10 +52,13 @@ prk.describe("process_options", function()
     end)
 
     prk.add_test("kills_a_process_that_times_out", function()
+        local plain_spawn = run_child{args = {"exit", "0"}}
         local result = run_child{args = {"sleep", "10000"}, timeout_ms = 300}
         prk.expect_equal(result.outcome, "timed out")
         prk.expect_false(result.ok)
-        prk.expect_true(result.elapsed_ms < 8000, "the child should be stopped early")
+        prk.expect_true(result.elapsed_ms < 8000,
+                        "the child should be stopped early: a 300 ms timeout took " .. result.elapsed_ms ..
+                        " ms (a plain spawn of the same program took " .. plain_spawn.elapsed_ms .. " ms)")
     end)
 
     prk.add_test("limits_captured_output", function()

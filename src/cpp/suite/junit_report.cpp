@@ -35,6 +35,26 @@ struct XmlElement {
     }
 };
 
+/**
+ * @brief Returns @p text with every line end ("\r\n" or a lone "\r") turned into "\n", as XML 1.0 section 2.11
+ *        requires of a parser, so reports checked out with CRLF line ends read the same as LF ones.
+ *        Character references such as &#13; are decoded later and so stay as written.
+ */
+std::string normalize_xml_line_ends(std::string_view text) {
+    std::string normalized;
+    normalized.reserve(text.size());
+    for (std::size_t index = 0; index < text.size(); ++index) {
+        if (text[index] != '\r') {
+            normalized += text[index];
+        } else {
+            normalized += '\n';
+            if (index + 1 < text.size() && text[index + 1] == '\n')
+                ++index;
+        }
+    }
+    return normalized;
+}
+
 /** @brief Tells whether @p character is XML white space. */
 bool is_xml_space(char character) {
     return character == ' ' || character == '\t' || character == '\n' || character == '\r';
@@ -426,7 +446,8 @@ bool collect_suite_test_cases(const XmlElement& suite, std::vector<JunitTestCase
 
 std::optional<std::vector<JunitTestCase>> parse_junit_report(std::string_view text, JunitParseError& out_error) {
     out_error = JunitParseError{};
-    XmlDocumentReader reader(text);
+    const std::string normalized_text = normalize_xml_line_ends(text);
+    XmlDocumentReader reader(normalized_text);
     const std::optional<XmlElement> root = reader.read_document();
     if (!root) {
         out_error = reader.error();

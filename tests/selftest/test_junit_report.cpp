@@ -93,6 +93,17 @@ void test_decodes_entities_cdata_and_comments(PrkTestContext* context, void*) {
     PRK_EXPECT(cases[0].message == "AB\xC3\xA9\xF0\x9F\x98\x80\nraw <xml> & tail");
 }
 
+void test_normalizes_crlf_and_cr_line_ends(PrkTestContext* context, void*) {
+    JunitParseError error;
+    const std::vector<JunitTestCase> cases = parse_cases(
+        "<testsuite>\r\n<testcase name='a'>\r\n<failure message='m'>one\r\ntwo\rthree&#13;four</failure>\r\n"
+        "</testcase>\r\n</testsuite>\r\n",
+        error);
+    PRK_EXPECT(error.reason.empty() && cases.size() == 1);
+    PRK_EXPECT(cases[0].message == "m\none\ntwo\nthree\rfour");
+    PRK_EXPECT(describe_parse_error("<testsuite>\r\n<testcase name='a'>\r\n</testsuite>").rfind("3:", 0) == 0);
+}
+
 void test_rejects_malformed_xml(PrkTestContext* context, void*) {
     PRK_EXPECT(describe_parse_error("") == "1: expected the root element");
     PRK_EXPECT(describe_parse_error("just text") == "1: expected the root element");
@@ -277,6 +288,7 @@ PrkStatus register_junit_report_tests(PrkRegistry& registry) {
         {"junit.reads_both_roots_and_nested_suites", &test_reads_both_roots_and_nested_suites, nullptr},
         {"junit.maps_failure_error_and_skipped", &test_maps_failure_error_and_skipped, nullptr},
         {"junit.decodes_entities_cdata_and_comments", &test_decodes_entities_cdata_and_comments, nullptr},
+        {"junit.normalizes_crlf_and_cr_line_ends", &test_normalizes_crlf_and_cr_line_ends, nullptr},
         {"junit.rejects_malformed_xml", &test_rejects_malformed_xml, nullptr},
         {"junit.converts_seconds_to_milliseconds", &test_converts_seconds_to_milliseconds, nullptr},
         {"junit.requires_report_file_with_junit", &test_requires_report_file_with_junit, nullptr},

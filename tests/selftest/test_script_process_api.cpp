@@ -181,6 +181,27 @@ void test_js_process_timeout_is_capped_by_test(PrkTestContext* context, void*) {
     PRK_EXPECT(fake.spawn_count == 1 && fake.timeout_ms > 0 && fake.timeout_ms <= 300);
 }
 
+void test_process_failures_show_tool_output(PrkTestContext* context, void*) {
+    FakeProcessRunner fake;
+    fake.exit_code = 2;
+    fake.standard_output =
+        "warning.c(2): warning C4189: 'unused_value': local variable is initialized but not referenced";
+    fake.standard_error = "LINK : fatal error LNK1104: cannot open file";
+    LuaScriptRunSetup setup;
+    setup.process_runner = fake.make_runner();
+    const auto lua = load_and_run_lua_script(
+        "prk.add_test('t', function() prk.expect_exit_code(prk.run_process{program = 'cl'}, 0) end)\n",
+        std::move(setup));
+    PRK_EXPECT(find_message(*lua, 0) ==
+               "sample.lua:1: unexpected process result: expected exit code 0, got exit code 2\n"
+               "stdout: " +
+                   fake.standard_output + "\nstderr: " + fake.standard_error);
+    const auto js = load_and_run_js(
+        "prk.addTest('t', () => { prk.expectExitCode(prk.runProcess({program: 'cl'}), 0); });\n", fake.make_runner());
+    PRK_EXPECT(contains_text(js->message(0), "got exit code 2\nstdout: warning.c(2): warning C4189"));
+    PRK_EXPECT(contains_text(js->message(0), "\nstderr: LINK : fatal error LNK1104"));
+}
+
 }  // namespace
 
 PrkStatus register_script_process_api_tests(PrkRegistry& registry) {
@@ -188,6 +209,7 @@ PrkStatus register_script_process_api_tests(PrkRegistry& registry) {
         {"script_process.caps_timeout_to_the_test", &test_caps_script_process_timeout, nullptr},
         {"script_process.lua_failures_are_clear", &test_lua_process_failures_are_clear, nullptr},
         {"script_process.js_timeout_is_capped_by_test", &test_js_process_timeout_is_capped_by_test, nullptr},
+        {"script_process.failures_show_tool_output", &test_process_failures_show_tool_output, nullptr},
     };
     return register_test_cases(registry, test_cases);
 }

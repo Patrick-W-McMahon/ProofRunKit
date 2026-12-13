@@ -623,7 +623,7 @@ static const char* const prk_js_prelude[] = {
     "      ', got ' + show(text)));\n"
     "  }\n"
     "  return text;\n"
-    "};\n"
+    "};\n",
     "prk.expectFilePresent = function expectFilePresent(path, message) {\n"
     "  if (!prk.isFilePresent(path)) fail(message === undefined ? 'expected file ' + show(path) + ' to exist' : "
     "message);\n"
@@ -641,6 +641,8 @@ static const char* const prk_js_prelude[] = {
     "  else if (result.outcome === 'failed to start') text = 'failed to start: ' + result.error;\n"
     "  else if (result.outcome === 'timed out') text = 'timed out after ' + result.elapsedMs + ' ms';\n"
     "  else text = result.outcome + ' ' + result.signal;\n"
+    "  if (result.command) text += '\\ncommand: ' + result.command.slice(0, 1000);\n"
+    "  if (result.stdout) text += '\\nstdout: ' + result.stdout.slice(0, 2000);\n"
     "  if (result.stderr) text += '\\nstderr: ' + result.stderr.slice(0, 2000);\n"
     "  return text;\n"
     "}\n"

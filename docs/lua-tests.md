@@ -119,7 +119,7 @@ so this is a guard against mistakes, not a security boundary.
 
 ```lua
 local result = prk.run_process{program = "gcc", args = {"-c", "hello.c", "-o", "hello.o"}, timeout_ms = 30000}
-prk.expect_exit_code(result, 0)        -- fails with the exit code (or why it did not run) and stderr
+prk.expect_exit_code(result, 0)        -- fails with the exit code (or why it did not run), the command line (compile and assemble results), stdout and stderr
 local run = prk.run_process{program = "./hello", stdin = "input\n"}
 prk.expect_equal(run.stdout, "expected output\n")
 ```
@@ -147,7 +147,7 @@ prk.expect_equal(run.stdout, "expected output\n")
 
 A missing program or a timeout is returned, not raised, so a test can check for it; `prk.expect_exit_code(result,
 code [, message])` turns any unexpected result into a failure such as
-`build.lua:4: unexpected process result: expected exit code 0, got exit code 1` followed by the program's stderr.
+`build.lua:4: unexpected process result: expected exit code 0, got exit code 1` followed by the program's stdout and stderr (compilers such as MSVC report errors on stdout).
 
 ### Compiling C and C++
 

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "description": "JUnit XML report contract (#130): failing reports, exit-code mismatches, and report errors. Run by the junit.failure_contract entry of the repo-root prk.tests.json with --var spawn_child=... and --var work_dir=...; every entry here is expected to fail or skip in a specific way.",
+  "variables": { "fixtures": "${config_dir}/fixtures" },
+  "tests": [
+    { "name": "googletest_failures", "command": ["${spawn_child}", "report", "${fixtures}/googletest-failures.xml", "report.xml", "1"],
+      "cwd": "${work_dir}/googletest_failures", "clean_dirs": "${work_dir}/googletest_failures",
+      "report": "junit", "report_file": "report.xml", "expect_exit_code": 1 },
+    { "name": "catch2_failures", "command": ["${spawn_child}", "report", "${fixtures}/catch2-failures.xml", "report.xml", "2"],
+      "cwd": "${work_dir}/catch2_failures", "clean_dirs": "${work_dir}/catch2_failures",
+      "report": "junit", "report_file": "report.xml", "expect_exit_code": 2 },
+    { "name": "pytest_failures", "command": ["${spawn_child}", "report", "${fixtures}/pytest-failures.xml", "out/pytest.xml", "1"],
+      "cwd": "${work_dir}/pytest_failures", "clean_dirs": "${work_dir}/pytest_failures", "make_dirs": "${work_dir}/pytest_failures/out",
+      "report": "junit", "report_file": "${work_dir}/pytest_failures/out/pytest.xml", "expect_exit_code": 1 },
+    { "name": "exit_code_mismatch", "command": ["${spawn_child}", "report", "${fixtures}/doctest.xml", "report.xml", "3"],
+      "cwd": "${work_dir}/exit_code_mismatch", "clean_dirs": "${work_dir}/exit_code_mismatch",
+      "report": "junit", "report_file": "report.xml" },
+    { "name": "missing_report", "command": ["${spawn_child}", "exit", "0"],
+      "cwd": "${work_dir}/missing_report", "clean_dirs": "${work_dir}/missing_report",
+      "report": "junit", "report_file": "never-written.xml" },
+    { "name": "malformed_report", "command": ["${spawn_child}", "report", "${fixtures}/malformed.xml", "report.xml", "0"],
+      "cwd": "${work_dir}/malformed_report", "clean_dirs": "${work_dir}/malformed_report",
+      "report": "junit", "report_file": "report.xml" },
+    { "name": "empty_report", "command": ["${spawn_child}", "report", "${fixtures}/empty.xml", "report.xml", "0"],
+      "cwd": "${work_dir}/empty_report", "clean_dirs": "${work_dir}/empty_report",
+      "report": "junit", "report_file": "report.xml" },
+    { "name": "unset_report_variable", "command": ["${spawn_child}", "exit", "0"],
+      "report": "junit", "report_file": "${no_such_variable}/report.xml" }
+  ]
+}

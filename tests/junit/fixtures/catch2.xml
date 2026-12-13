@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="unit_tests" errors="0" failures="0" skipped="1" tests="3" hostname="tbd" time="0.004" timestamp="2026-12-13T16:00:00Z">
+    <properties>
+      <property name="random-seed" value="1234"/>
+    </properties>
+    <testcase classname="unit_tests.global" name="vectors can be sized and resized" time="0.002" status="run"/>
+    <testcase classname="unit_tests.global" name="vectors can be sized and resized/reserving bigger changes capacity" time="0.001" status="run"/>
+    <testcase classname="unit_tests.global" name="slow benchmark" time="0" status="run">
+      <skipped message="SKIP(): needs --benchmark"/>
+    </testcase>
+    <system-out/>
+    <system-err/>
+  </testsuite>
+</testsuites>

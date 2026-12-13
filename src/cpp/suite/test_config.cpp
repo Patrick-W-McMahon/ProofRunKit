@@ -86,7 +86,21 @@ bool read_environment(const JsonValue& value, const std::string& where, ConfigRe
     return true;
 }
 
-/** @brief Reads `expect_exit_code`, `timeout_ms`, `template`, and `report` of one entry. */
+/** @brief Reads `report_file`: required with `report: "junit"` (#130), rejected with any other `report`. */
+bool read_junit_report_file(const JsonValue& object, bool is_junit_report, const std::string& where,
+                            ConfigReader& reader, TestEntry& entry) {
+    const JsonValue* report_file = object.find_member("report_file");
+    if (!is_junit_report) {
+        return report_file == nullptr || reader.fail(where + ".report_file", "needs \"report\": \"junit\"");
+    }
+    if (report_file == nullptr || report_file->kind != JsonValue::Kind::String || report_file->text.empty()) {
+        return reader.fail(where + ".report_file", "\"report\": \"junit\" needs a non-empty report_file string");
+    }
+    entry.junit_report_file = report_file->text;
+    return true;
+}
+
+/** @brief Reads `expect_exit_code`, `timeout_ms`, `template`, `report`, and `report_file` of one entry. */
 bool read_entry_numbers_and_flags(const JsonValue& object, const std::string& where, ConfigReader& reader,
                                   TestEntry& entry) {
     std::uint64_t number = 0;
@@ -107,13 +121,16 @@ bool read_entry_numbers_and_flags(const JsonValue& object, const std::string& wh
         }
         entry.is_template = is_template->boolean;
     }
-    if (const JsonValue* report = object.find_member("report")) {
-        if (report->kind != JsonValue::Kind::String || (report->text != "json" && report->text != "none")) {
-            return reader.fail(where + ".report", "expected \"json\" or \"none\"");
+    const JsonValue* report = object.find_member("report");
+    if (report != nullptr) {
+        const bool is_known_format = report->kind == JsonValue::Kind::String &&
+                                     (report->text == "json" || report->text == "none" || report->text == "junit");
+        if (!is_known_format) {
+            return reader.fail(where + ".report", "expected \"json\", \"junit\", or \"none\"");
         }
         entry.is_report_read = report->text == "json";
     }
-    return true;
+    return read_junit_report_file(object, report != nullptr && report->text == "junit", where, reader, entry);
 }
 
 /** @brief Validates file expectations without doing IO. */
@@ -164,7 +181,8 @@ bool read_entry(const JsonValue& object, const std::string& where, ConfigReader&
         "cwd",           "env",           "expect_exit_code", "timeout_ms",
         "template",      "report",        "expect_output",    "reject_output",
         "skip_unless",   "description",   "make_dirs",        "expect_stdout",
-                                                     "expect_stderr", "reject_stdout", "reject_stderr", "expect_files", "clean_dirs"};
+        "expect_stderr", "reject_stdout", "reject_stderr",    "expect_files",
+        "clean_dirs",    "report_file"};
     if (object.kind != JsonValue::Kind::Object) {
         return reader.fail(where, "expected an object");
     }

@@ -10,6 +10,7 @@
  *   cat           copies stdin to stdout
  *   sleep MS      sleeps, then exits 0
  *   flood N       writes N bytes to stdout and N bytes to stderr
+ *   report SRC DST N  copies file SRC to DST (like a framework writing a JUnit report, #130), then exits with N
  */
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -62,6 +63,35 @@ static int copy_input_to_output(void) {
     return 0;
 }
 
+/** @brief Opens @p path in binary @p mode; NULL when it cannot (fopen_s keeps MSVC /W4 quiet). */
+static FILE* open_binary_file(const char* path, const char* mode) {
+#if defined(_WIN32)
+    FILE* file = NULL;
+    return fopen_s(&file, path, mode) == 0 ? file : NULL;
+#else
+    return fopen(path, mode);
+#endif
+}
+
+/** @brief Copies file @p source to @p destination; returns 0, or 3 when either file cannot be used. */
+static int copy_report_file(const char* source, const char* destination) {
+    FILE* const input = open_binary_file(source, "rb");
+    FILE* const output = input == NULL ? NULL : open_binary_file(destination, "wb");
+    int status = input != NULL && output != NULL ? 0 : 3;
+    char chunk[4096];
+    size_t count = 0;
+    while (status == 0 && (count = fread(chunk, 1, sizeof chunk, input)) > 0) {
+        status = fwrite(chunk, 1, count, output) == count ? 0 : 3;
+    }
+    if (output != NULL && fclose(output) != 0)
+        status = 3;
+    if (input != NULL)
+        (void)fclose(input);
+    if (status != 0)
+        (void)fprintf(stderr, "cannot copy %s to %s\n", source, destination);
+    return status;
+}
+
 static int flood_both_streams(long byte_count) {
     for (long index = 0; index < byte_count; ++index) {
         (void)fputc('o', stdout);
@@ -108,6 +138,10 @@ int main(int argc, char** argv) {
     if (strcmp(mode, "flood") == 0 && argc > 2) {
         return flood_both_streams(atol(argv[2]));
     }
-    (void)fputs("usage: prk_spawn_child echo|exit|env|cwd|cat|sleep|flood ...\n", stderr);
+    if (strcmp(mode, "report") == 0 && argc > 4) {
+        const int status = copy_report_file(argv[2], argv[3]);
+        return status != 0 ? status : atoi(argv[4]);
+    }
+    (void)fputs("usage: prk_spawn_child echo|exit|env|cwd|cat|sleep|flood|report ...\n", stderr);
     return 64;
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="doctest_unit" errors="0" failures="0" tests="3">
+    <testcase classname="math.cpp" name="factorials are computed" status="run"/>
+    <testcase classname="math.cpp" name="factorials are computed/zero" status="run"/>
+    <testcase classname="math.cpp" name="slow factorials" status="run" skipped="true">
+      <skipped/>
+    </testcase>
+  </testsuite>
+</testsuites>

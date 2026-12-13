@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="1" skipped="0" tests="2" time="0.02"><testcase classname="tests.test_io" name="test_reads_file" time="0.003"><failure message="AssertionError: assert 'a' == 'b'">def test_reads_file():
+&gt;       assert read() == "b"
+E       AssertionError: assert 'a' == 'b'
+
+tests/test_io.py:7: AssertionError</failure></testcase><testcase classname="tests.test_io" name="test_writes_file" time="0.001"><error message="failed on setup with &quot;FileNotFoundError: fixture.txt&quot;">tests/conftest.py:4: FileNotFoundError</error></testcase></testsuite></testsuites>

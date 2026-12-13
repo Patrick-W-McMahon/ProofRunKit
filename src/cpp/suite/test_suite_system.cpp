@@ -94,6 +94,20 @@ std::string clean_work_folder(const std::string& root, const std::string& path) 
     return error ? error.message() : std::string();
 }
 
+/** @brief Removes a regular file (a stale JUnit report, #130); returns "" when removed or absent, else why not.
+ *         Folders and other non-files are refused, so a mistyped report_file cannot remove a folder. */
+std::string remove_file_if_present(const std::string& path) {
+    std::error_code error;
+    const std::filesystem::path file_path = make_file_path(path);
+    const std::filesystem::file_status status = std::filesystem::symlink_status(file_path, error);
+    if (error || !std::filesystem::exists(status))
+        return std::string();
+    if (!std::filesystem::is_regular_file(status))
+        return "not a regular file";
+    std::filesystem::remove(file_path, error);
+    return error ? error.message() : std::string();
+}
+
 /** @brief Tells whether a file or folder exists. */
 bool does_path_exist(const std::string& path) {
     std::error_code error;
@@ -142,6 +156,7 @@ TestSuiteServices make_system_test_suite_services() {
     services.write_file = &write_whole_file;
     services.make_directories = &make_folders;
     services.clean_directory = &clean_work_folder;
+    services.remove_file = &remove_file_if_present;
     services.path_exists = &does_path_exist;
     services.find_own_executable = &find_running_executable;
     services.make_absolute_path = &make_absolute_normal_path;

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="4" failures="0" disabled="1" errors="0" time="0.012" timestamp="2026-12-13T11:00:00.000" name="AllTests">
+  <testsuite name="MathTest" tests="3" failures="0" disabled="1" skipped="1" errors="0" time="0.010" timestamp="2026-12-13T11:00:00.000">
+    <testcase name="AddsSmallNumbers" file="math_test.cpp" line="12" status="run" result="completed" time="0.004" timestamp="2026-12-13T11:00:00.000" classname="MathTest" />
+    <testcase name="RejectsOverflow" file="math_test.cpp" line="20" status="run" result="skipped" time="0.001" timestamp="2026-12-13T11:00:00.004" classname="MathTest">
+      <skipped message="math_test.cpp:21&#x0A;needs a 64-bit build"><![CDATA[math_test.cpp:21
+needs a 64-bit build]]></skipped>
+    </testcase>
+    <testcase name="DISABLED_DividesByZero" file="math_test.cpp" line="30" status="notrun" result="suppressed" time="0" timestamp="2026-12-13T11:00:00.005" classname="MathTest" />
+  </testsuite>
+  <testsuite name="Params/WidthTest" tests="1" failures="0" disabled="0" skipped="0" errors="0" time="0.002" timestamp="2026-12-13T11:00:00.006">
+    <testcase name="Fits/0" value_param="8" file="width_test.cpp" line="5" status="run" result="completed" time="0.002" timestamp="2026-12-13T11:00:00.006" classname="Params/WidthTest" />
+  </testsuite>
+</testsuites>

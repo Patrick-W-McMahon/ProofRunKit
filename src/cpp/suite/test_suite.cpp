@@ -4,7 +4,10 @@
  */
 #include "test_suite.hpp"
 
+#include <map>
+
 #include "cpp/update/json_reader.hpp"
+#include "junit_report.hpp"
 
 namespace prk {
 
@@ -68,6 +71,38 @@ std::vector<SuiteTestResult> read_suite_entry_report(const std::string& entry_na
         results.push_back(SuiteTestResult{entry_name + "/" + test.read_string_member("name"),
                                           parse_outcome_name(test.read_string_member("outcome")),
                                           test.read_string_member("message"), 0});
+    }
+    return results;
+}
+
+std::vector<SuiteTestResult> read_suite_entry_junit_report(const std::string& entry_name,
+                                                           const std::string& report_path,
+                                                           const TestSuiteServices& services,
+                                                           std::string& out_problem) {
+    out_problem.clear();
+    const std::optional<std::string> text = services.read_file ? services.read_file(report_path) : std::nullopt;
+    if (!text) {
+        out_problem = "no JUnit XML report at " + report_path;
+        return {};
+    }
+    JunitParseError parse_error;
+    const std::optional<std::vector<JunitTestCase>> test_cases = parse_junit_report(*text, parse_error);
+    if (!test_cases) {
+        out_problem = "invalid JUnit XML report at " + report_path + ":" + std::to_string(parse_error.line) + ": " +
+                      parse_error.reason;
+        return {};
+    }
+    if (test_cases->empty()) {
+        out_problem = "JUnit XML report at " + report_path + " lists no test cases";
+        return {};
+    }
+    std::vector<SuiteTestResult> results;
+    std::map<std::string, std::size_t> name_counts;
+    for (const JunitTestCase& test_case : *test_cases) {
+        const std::string name = entry_name + "/" + format_junit_test_case_name(test_case);
+        const std::size_t count = ++name_counts[name];
+        results.push_back(SuiteTestResult{count == 1 ? name : name + " #" + std::to_string(count), test_case.outcome,
+                                          test_case.message, test_case.elapsed_ms});
     }
     return results;
 }

@@ -27,6 +27,7 @@ struct TestSuiteServices {
                                                                                               ///< makes folders.
     std::function<std::string(const std::string& path)> make_directories;    ///< "" or why the folder cannot be made.
     std::function<std::string(const std::string& root, const std::string& path)> clean_directory; ///< Safe work-dir cleanup.
+    std::function<std::string(const std::string& path)> remove_file;  ///< "" when removed or absent, else why not.
     PathExistsFunction path_exists;                                          ///< File or folder exists.
     std::function<std::string()> find_own_executable;                        ///< Absolute path of the running prk.
     std::function<std::string(const std::string& path)> make_absolute_path;  ///< Absolute, normalised path.
@@ -80,6 +81,19 @@ struct SuiteRunSettings {
                                                                    const std::string& report_path,
                                                                    const TestSuiteServices& services,
                                                                    std::string& out_problem);
+
+/**
+ * @brief Reads the JUnit XML report a child wrote (`"report": "junit"`, #130) and names its test cases
+ *        "<entry>/<classname>.<name>"; repeated names get " #2", " #3", ... so every result stays unique.
+ * @param entry_name Entry name used as the prefix. @param report_path Report file (already resolved).
+ * @param services File access (read_file). @param out_problem Receives why the report is missing, malformed, or
+ *        lists no test cases, else "".
+ * @return One result per `<testcase>`, with its `time` in milliseconds. Side effects: reads @p report_path.
+ */
+[[nodiscard]] std::vector<SuiteTestResult> read_suite_entry_junit_report(const std::string& entry_name,
+                                                                         const std::string& report_path,
+                                                                         const TestSuiteServices& services,
+                                                                         std::string& out_problem);
 
 /**
  * @brief Joins @p path to @p base unless it is already absolute (`/x`, `\x`, or `C:...`). Pure function.

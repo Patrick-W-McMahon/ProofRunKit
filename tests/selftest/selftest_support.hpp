@@ -61,6 +61,8 @@ PrkStatus register_suite_config_tests(PrkRegistry& registry);
 
 /** @brief Registers the `prk test` runner tests with fake processes and files (#82). */
 PrkStatus register_suite_runner_tests(PrkRegistry& registry);
+/** @brief Registers the JUnit XML report reader and `report: "junit"` tests (#130). */
+PrkStatus register_junit_report_tests(PrkRegistry& registry);
 /** @brief Registers test-script loading tests (#9). @return PRK_STATUS_OK or the first error. */
 PrkStatus register_script_loading_tests(PrkRegistry& registry);
 

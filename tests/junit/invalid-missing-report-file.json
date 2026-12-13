@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "description": "Invalid on purpose (#130): \"report\": \"junit\" without report_file.",
+  "tests": [ { "name": "needs_report_file", "command": ["tool"], "report": "junit" } ]
+}

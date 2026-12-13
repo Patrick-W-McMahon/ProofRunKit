@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="unit_tests" errors="1" failures="1" skipped="0" tests="3" hostname="tbd" time="0.004" timestamp="2026-12-13T16:00:00Z">
+    <testcase classname="unit_tests.global" name="strings compare" time="0.001" status="run">
+      <failure message="a == b" type="REQUIRE">
+FAILED:
+  REQUIRE( a == b )
+with expansion:
+  "x" == "y"
+at strings_test.cpp:17
+      </failure>
+    </testcase>
+    <testcase classname="unit_tests.global" name="parser throws" time="0.001" status="run">
+      <error message="std::runtime_error" type="TEST_CASE">
+unexpected exception with message:
+  bad input &amp; no recovery
+at parser_test.cpp:9
+      </error>
+    </testcase>
+    <testcase classname="unit_tests.global" name="sizes" time="0.001" status="run"/>
+  </testsuite>
+</testsuites>

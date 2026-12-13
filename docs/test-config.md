@@ -76,7 +76,8 @@ Test logic stays in Lua and JavaScript test scripts. The configuration only says
 | `expect_stderr` / `reject_stderr` | ECMAScript regular expressions required or forbidden in stderr alone. |
 | `timeout_ms` | Overrides `defaults.timeout_ms`. |
 | `template` | `true`: expand `${name}` inside the scripts, write them to `${work_dir}/templates/<entry>/` (dropping `.in`), and run those. `$${` stays a literal `${`. |
-| `report` | `"json"`: append `--json-file` and list every test of the child's JSON report in the combined results. `"none"`: one result for the entry. Default: `"json"` for `run` entries that expect exit 0. |
+| `report` | `"json"`: append `--json-file` and list every test of the child's JSON report in the combined results. `"junit"`: read the JUnit XML file named by `report_file` after the command exits and list every test case (see [Reading JUnit XML reports](#reading-junit-xml-reports-from-other-frameworks)). `"none"`: one result for the entry. Default: `"json"` for `run` entries that expect exit 0. |
+| `report_file` | Required with `"report": "junit"` and not allowed otherwise: the JUnit XML file the command writes. Relative to the entry's `cwd`; may use variables. |
 | `skip_unless` | Path or paths that must exist, otherwise the entry is skipped with a reason. |
 | `make_dirs` | Folder or folders created (with parents) before the entry starts, for example for report files. |
 | `clean_dirs` | Disposable folders to remove and recreate before running the entry. Each must resolve strictly below the suite's `work_dir`; the work directory itself is rejected. |
@@ -84,7 +85,7 @@ Test logic stays in Lua and JavaScript test scripts. The configuration only says
 | `description` | Free text. |
 
 Relative paths in `run`, `command` (when they contain a separator), `cwd`, and `skip_unless` start at the config
-folder.
+folder. `report_file` starts at the entry's working folder.
 
 ## Variables
 
@@ -112,9 +113,46 @@ with `needs ${name}`, so `prk test` without `--build-dir` still runs everything 
 - Exit codes: 0 all passed (skips allowed), 1 a test failed, 2 usage error or no config, 4 invalid config,
   5 a report file could not be written.
 
+## Reading JUnit XML reports from other frameworks
+
+Most C, C++, and Python test frameworks can write JUnit XML. With `"report": "junit"`, an existing test binary or
+runner keeps its own tests and options, and `prk test` lists every one of its test cases in the combined results
+([#130](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/130)). prk appends nothing to the command line, so
+ask the framework for the report yourself and point `report_file` at the same file.
+
+```json
+{ "name": "unit.googletest", "command": ["${bin_dir}/unit_tests${exe}", "--gtest_output=xml:${work_dir}/gtest.xml"],
+  "report": "junit", "report_file": "${work_dir}/gtest.xml" },
+{ "name": "unit.catch2", "command": ["${bin_dir}/catch_tests${exe}", "--reporter", "junit", "--out", "catch2.xml"],
+  "cwd": "${work_dir}", "report": "junit", "report_file": "catch2.xml", "expect_exit_code": 0 },
+{ "name": "unit.doctest", "command": ["${bin_dir}/doctest_tests${exe}", "--reporters=junit", "--out=doctest.xml"],
+  "cwd": "${work_dir}", "report": "junit", "report_file": "doctest.xml" },
+{ "name": "legacy.ctest", "command": ["ctest", "--test-dir", "${build_dir}", "--output-junit", "${work_dir}/ctest.xml"],
+  "report": "junit", "report_file": "${work_dir}/ctest.xml" },
+{ "name": "python.pytest", "command": ["python", "-m", "pytest", "tests", "--junitxml=${work_dir}/pytest.xml"],
+  "report": "junit", "report_file": "${work_dir}/pytest.xml" }
+```
+
+- **Names.** Each case becomes `<entry>/<classname>.<name>`, or `<entry>/<name>` when `classname` is empty or equal to
+  the name (CTest). A repeated name gets `#2`, `#3`, ... so every result stays unique.
+- **Outcomes.** A `<testcase>` with `<failure>` or `<error>` fails (errors are prefixed `error:`); one with `<skipped>`
+  (also `<skipped/>`), or marked `status="notrun"` / `"disabled"` or `result="skipped"` / `"suppressed"` by GoogleTest
+  and CTest, is skipped; any other case passes. Messages come from the `message` attribute and the element text.
+- **Times.** `time` (seconds) becomes the result's elapsed milliseconds.
+- **Supported XML.** `<testsuites>` or `<testsuite>` as the root, nested suites, the XML declaration, comments, CDATA,
+  the five predefined entities, and numeric character references. `<properties>`, `<system-out>`, and other elements
+  are ignored. DTDs and external entities are never processed.
+- **Report errors fail the entry.** prk removes an old report before the entry starts, so a stale file never passes.
+  A missing or unreadable file (`no JUnit XML report at ...`), malformed XML (`invalid JUnit XML report at
+  PATH:LINE: reason`), or a report with no test cases adds a failed `<entry>` result.
+- **Exit codes** work as with `"json"`: `expect_exit_code` still applies (frameworks usually exit non-zero when a test
+  fails). When the exit code or output checks fail, the entry result fails with that reason and the report's test
+  cases are still listed.
+
 ## Migrating a project
 
-1. List each existing test command as an entry: `run` for prk scripts, `command` for anything else.
+1. List each existing test command as an entry: `run` for prk scripts, `command` for anything else. For a framework
+   that writes JUnit XML, add `"report": "junit"` and `report_file` to list its tests one by one.
 2. Move working folders, arguments, environment, and expected exit codes and output from the old runner (for
    example CTest properties) into the entry.
 3. Replace build-system substitution (`configure_file`, `@VAR@`) with `template: true` and `${var}`.

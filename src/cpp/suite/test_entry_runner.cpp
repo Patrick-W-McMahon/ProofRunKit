@@ -38,6 +38,7 @@ struct PreparedEntry {
     std::string working_directory;          ///< Absolute or "" (config folder).
     std::vector<std::string> environment;   ///< NAME=VALUE.
     std::string report_path;                ///< Child JSON report, or "" when not read.
+    std::string junit_report_path;          ///< JUnit XML report the child writes (#130), or "" when not read.
     std::vector<std::string> directories;   ///< Folders to create first (make_dirs).
     std::vector<std::string> clean_directories; ///< Work folders to clear first.
     std::vector<ExpectedFile> expected_files; ///< Expanded file expectations.
@@ -167,6 +168,10 @@ PreparedEntry prepare_entry(const TestEntry& entry, const TestConfig& config, co
         expanded.path = expander.expand(check.path);
         if (!check.equals_file.empty()) expanded.equals_file = expander.expand(check.equals_file);
         prepared.expected_files.push_back(std::move(expanded));
+    }
+    if (!entry.junit_report_file.empty()) {
+        prepared.junit_report_path =
+            join_suite_path(prepared.working_directory, expander.expand(entry.junit_report_file), separator);
     }
     if (!expander.missing.empty()) {
         prepared.skip_reason = "needs ${" + expander.missing + "}";
@@ -327,6 +332,15 @@ std::vector<SuiteTestResult> run_test_entry(const TestEntry& entry, const TestCo
     if (!prepared.report_path.empty() && services.write_file) {
         (void)services.write_file(prepared.report_path, "");  // No stale report from an earlier run.
     }
+    if (!prepared.junit_report_path.empty()) {
+        // A report left by an earlier run must never pass for this one.
+        const std::string stale =
+            services.remove_file ? services.remove_file(prepared.junit_report_path) : std::string("no file access");
+        if (!stale.empty()) {
+            return {SuiteTestResult{entry.name, PRK_OUTCOME_FAILED,
+                                    "cannot remove old report " + prepared.junit_report_path + ": " + stale, 0}};
+        }
+    }
     PrkProcessResult result{};
     const std::uint64_t timeout_ms = entry.timeout_ms != 0 ? entry.timeout_ms : config.default_timeout_ms;
     std::string problem = start_entry(prepared, timeout_ms, services, result);
@@ -338,9 +352,11 @@ std::vector<SuiteTestResult> run_test_entry(const TestEntry& entry, const TestCo
     prk_release_process_result(&result);
     if (problem.empty()) problem = check_expected_files(prepared, settings, services);
     std::vector<SuiteTestResult> results;
-    if (!prepared.report_path.empty()) {
+    if (!prepared.report_path.empty() || !prepared.junit_report_path.empty()) {
         std::string report_problem;
-        results = read_suite_entry_report(entry.name, prepared.report_path, services, report_problem);
+        results = prepared.junit_report_path.empty()
+                      ? read_suite_entry_report(entry.name, prepared.report_path, services, report_problem)
+                      : read_suite_entry_junit_report(entry.name, prepared.junit_report_path, services, report_problem);
         if (problem.empty()) {
             problem = report_problem;
         }

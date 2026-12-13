@@ -20,7 +20,8 @@ add_executable(proofrunkit_selftest
     test_runner.cpp
     test_script_loading.cpp
     test_suite_config.cpp
-    test_suite_runner.cpp)
+    test_suite_runner.cpp
+    test_junit_report.cpp)
 target_link_libraries(proofrunkit_selftest PRIVATE prk_frontend)
 prk_apply_project_warnings(proofrunkit_selftest)
 prk_add_windows_resources(proofrunkit_selftest)

@@ -34,9 +34,9 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 
 ## What is left
 
-1. The 22 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
+1. The 28 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
    remainder needs fakes (timeouts, failed starts, custom memory/instruction limits).
-2. The 50 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
+2. The 51 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
 3. A new public function gets a prk script in `prk.tests.json` when scripts or the command line can reach it, and a
    C++ case only for the internals (CODE_STANDARDS.md).
 
@@ -45,10 +45,10 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 | Status | Cases | Where it runs now |
 | --- | ---: | --- |
 | Self-hosted | 89 | A prk script, or a `prk.tests.json` entry, checks the same behaviour. The C++ case was removed from `proofrunkit_selftest` (#96); the row below records what replaced it. |
-| Partly | 22 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
-| Internal only | 50 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
-| **In `proofrunkit_selftest` now** | **72** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
-| **Mapped in total** | **161** | Every case the C++ self-test had before #96. |
+| Partly | 28 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
+| Internal only | 51 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
+| **In `proofrunkit_selftest` now** | **79** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
+| **Mapped in total** | **168** | Every case the C++ self-test had before #96, plus the 7 `junit.*` cases added with #130. |
 
 ## Case by case
 
@@ -218,3 +218,10 @@ the behaviour now.
 | `suite.runs_setup_then_selected_tests` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.setup_failure_stops_the_run`, `suite.json_report_and_list` |
 | `suite.runs_test_command` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.*`; CTest `prk_test_suite` |
 | `suite.system_services` | Self-hosted | Every `prk test` run (CTest `prk_test_suite`, the nested runs in tests/js/self/reporting_cli_test.js.in). |
+| `junit.reads_both_roots_and_nested_suites` | Partly | prk.tests.json `junit.googletest` (`<testsuites>` root, two suites), `junit.ctest` (`<testsuite>` root), and `junit.catch2` / `junit.pytest` read real-shaped reports. Nested suites and name formatting edge cases stay native. |
+| `junit.maps_failure_error_and_skipped` | Partly | `junit.failure_contract` checks failure, error, and skipped outcomes and messages in the nested run's combined JSON report; `status="notrun"` / `result="suppressed"` is covered by `junit.googletest`. Combinations (several failures, failure plus skip) stay native. |
+| `junit.decodes_entities_cdata_and_comments` | Partly | The GoogleTest, Catch2, and pytest fixtures use entities, numeric references, CDATA, comments, and the XML declaration; the byte-order mark, DOCTYPE, and non-ASCII references stay native. |
+| `junit.rejects_malformed_xml` | Partly | `junit.failure_contract` checks a malformed report (line and reason) and an empty report end to end; the full list of malformed inputs stays native. |
+| `junit.converts_seconds_to_milliseconds` | Internal only | Pure helper; real times only show up as entry timings. |
+| `junit.requires_report_file_with_junit` | Partly | `junit.config_needs_report_file` and `junit.config_rejects_stray_report_file` check both config errors (exit 4); the other invalid values stay native. |
+| `junit.runner_reads_junit_reports` | Partly | `junit.failure_contract` runs missing, malformed, and empty reports, a wrong exit code, and an unset variable through a real `prk test`; stale-report removal failures and duplicate names need fakes. |

@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "description": "Invalid on purpose (#130): report_file is only allowed with \"report\": \"junit\".",
+  "tests": [ { "name": "stray_report_file", "command": ["tool"], "report": "json", "report_file": "report.xml" } ]
+}

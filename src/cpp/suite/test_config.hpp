@@ -50,6 +50,8 @@ struct TestEntry {
     std::uint64_t timeout_ms = 0;          ///< `timeout_ms`; 0 = the defaults.
     bool is_template = false;              ///< `template`: expand `${name}` inside the scripts before running.
     std::optional<bool> is_report_read;    ///< `report`: "json" = read the child's JSON report; unset = auto.
+    std::string junit_report_file;         ///< `report_file` with `report: "junit"`: JUnit XML the child writes
+                                           ///< (relative to `cwd`, may hold variables); "" = no JUnit report.
     std::vector<std::string> skip_unless;  ///< `skip_unless`: paths that must exist, else the entry is skipped.
     std::vector<std::string> make_dirs;    ///< `make_dirs`: folders created before the entry starts.
     std::vector<std::string> clean_dirs;   ///< `clean_dirs`: work folders cleared before the entry starts.

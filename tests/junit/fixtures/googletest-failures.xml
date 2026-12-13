@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="2" failures="1" disabled="0" errors="0" time="0.003" name="AllTests">
+  <testsuite name="ParserTest" tests="2" failures="1" disabled="0" skipped="0" errors="0" time="0.003">
+    <testcase name="ReadsHeader" status="run" result="completed" time="0.001" classname="ParserTest" />
+    <testcase name="ComparesTags" status="run" result="completed" time="0.002" classname="ParserTest">
+      <failure message="parser_test.cpp:41&#x0A;Expected equality of these values:&#x0A;  tag&#x0A;    Which is: &quot;&lt;b&gt;&quot;&#x0A;  &quot;&lt;i&gt;&quot;" type=""><![CDATA[parser_test.cpp:41
+Expected equality of these values:
+  tag
+    Which is: "<b>"
+  "<i>"]]></failure>
+    </testcase>
+  </testsuite>
+</testsuites>

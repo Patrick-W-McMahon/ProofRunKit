@@ -95,6 +95,7 @@ add_library(prk_frontend STATIC
     src/cpp/update/update_command.cpp
     src/cpp/suite/test_command.cpp
     src/cpp/suite/test_command_line.cpp
+    src/cpp/suite/junit_report.cpp
     src/cpp/suite/test_config.cpp
     src/cpp/suite/test_entry_runner.cpp
     src/cpp/suite/test_suite.cpp

@@ -173,16 +173,35 @@ static PrkStatus run_assembler(const PrkProcessRunner* runner, const PrkAssemble
     return status;
 }
 
-/** @brief MASM: a cached toolchain, else ml64 / ml from PATH, else MSVC discovery. */
+/**
+ * @brief Fills @p out_result as an assembler that was not found, so MASM discovery runs for the requested
+ *        architecture. A ml64 / ml on PATH belongs to the architecture the calling shell was prepared for (#132).
+ */
+static void mark_masm_as_not_started(const PrkAssembleRequest* request, PrkCompileResult* out_result) {
+    memset(out_result, 0, sizeof *out_result);
+    out_result->family = PRK_COMPILER_MSVC;
+    out_result->kind = PRK_OUTPUT_OBJECT;
+    out_result->process.outcome = PRK_PROCESS_FAILED_TO_START;
+    (void)snprintf(out_result->output_path, sizeof out_result->output_path, "%s", request->output_path);
+    choose_assembler_program(request, PRK_ASSEMBLER_MASM, NULL, out_result->compiler_program,
+                             sizeof out_result->compiler_program);
+}
+
+/** @brief MASM: a cached toolchain, else (without an explicit architecture) ml64 / ml from PATH, else discovery. */
 static PrkStatus assemble_with_masm(const PrkProcessRunner* runner, const PrkAssembleRequest* request,
                                     PrkCompileResult* out_result) {
     PrkMsvcToolchain local_toolchain;
     memset(&local_toolchain, 0, sizeof local_toolchain);
     PrkMsvcToolchain* const toolchain = request->msvc_toolchain != NULL ? request->msvc_toolchain : &local_toolchain;
     const int has_override = request->assembler_program != NULL && request->assembler_program[0] != '\0';
-    PrkStatus status = toolchain->is_found && !has_override
-                           ? run_assembler(runner, request, PRK_ASSEMBLER_MASM, toolchain, out_result)
-                           : run_assembler(runner, request, PRK_ASSEMBLER_MASM, NULL, out_result);
+    PrkStatus status = PRK_STATUS_OK;
+    if (toolchain->is_found && !has_override) {
+        status = run_assembler(runner, request, PRK_ASSEMBLER_MASM, toolchain, out_result);
+    } else if (request->msvc_architecture != NULL && !has_override) {
+        mark_masm_as_not_started(request, out_result);
+    } else {
+        status = run_assembler(runner, request, PRK_ASSEMBLER_MASM, NULL, out_result);
+    }
     const int needs_discovery = status == PRK_STATUS_OK && !out_result->is_msvc_discovered && !has_override &&
                                 out_result->process.outcome == PRK_PROCESS_FAILED_TO_START;
     if (needs_discovery && !toolchain->is_attempted) {

@@ -275,6 +275,49 @@ void test_msvc_falls_back_to_discovery(PrkTestContext* context, void*) {
     prk_release_msvc_toolchain(&cache);
 }
 
+void test_explicit_architecture_ignores_cl_on_path(PrkTestContext* context, void*) {
+    FakeMsvcRunner fake;  // cl and lib are "on PATH" here: only the discovery programs matter.
+    const PrkProcessRunner runner = fake.make_runner();
+    const char* const sources[] = {"hello.c"};
+    PrkCompileRequest request{};
+    request.family = PRK_COMPILER_MSVC;
+    request.sources = sources;
+    request.source_count = 1;
+    request.output_path = "hello.exe";
+    request.msvc_architecture = "x86";
+    PrkCompileResult result{};
+    PRK_EXPECT(prk_compile_program(&runner, &request, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(fake.programs == std::vector<std::string>({"vswhere", "cmd.exe", fake_cl_path}));
+    PRK_EXPECT(result.process.outcome == PRK_PROCESS_EXITED && result.is_msvc_discovered == 1);
+    PRK_EXPECT(std::strcmp(result.compiler_program, fake_cl_path) == 0);
+    prk_release_compile_result(&result);
+    fake.programs.clear();
+    request.msvc_architecture = nullptr;  // No explicit target: cl on PATH is used as before.
+    PRK_EXPECT(prk_compile_program(&runner, &request, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(fake.programs == std::vector<std::string>({"cl"}) && result.is_msvc_discovered == 0);
+    prk_release_compile_result(&result);
+}
+
+void test_explicit_architecture_reports_failed_discovery(PrkTestContext* context, void*) {
+    FakeMsvcRunner fake;
+    fake.vswhere_exit_code = 1;
+    const PrkProcessRunner runner = fake.make_runner();
+    const char* const sources[] = {"hello.c"};
+    PrkCompileRequest request{};
+    request.family = PRK_COMPILER_MSVC;
+    request.sources = sources;
+    request.source_count = 1;
+    request.output_path = "hello.exe";
+    request.msvc_architecture = "x64_x86";
+    PrkCompileResult result{};
+    PRK_EXPECT(prk_compile_program(&runner, &request, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(fake.programs == std::vector<std::string>({"vswhere"}));
+    PRK_EXPECT(result.process.outcome == PRK_PROCESS_FAILED_TO_START && result.is_msvc_discovered == 0);
+    PRK_EXPECT(std::strstr(result.process.error_message, "cl is not on PATH and MSVC discovery failed: vswhere") !=
+               nullptr);
+    prk_release_compile_result(&result);
+}
+
 void test_missing_msvc_is_a_result(PrkTestContext* context, void*) {
     FakeMsvcRunner fake;
     fake.missing = {"cl", "clang", "gcc"};
@@ -354,6 +397,9 @@ PrkStatus register_c_driver_toolchain_tests(PrkRegistry& registry) {
         {"c_driver.parses_msvc_discovery_output", &test_parses_msvc_discovery_output, nullptr},
         {"c_driver.discovers_msvc_through_runner", &test_discovers_msvc_through_runner, nullptr},
         {"c_driver.msvc_falls_back_to_discovery", &test_msvc_falls_back_to_discovery, nullptr},
+        {"c_driver.explicit_architecture_ignores_path", &test_explicit_architecture_ignores_cl_on_path, nullptr},
+        {"c_driver.explicit_architecture_reports_failed_discovery",
+         &test_explicit_architecture_reports_failed_discovery, nullptr},
         {"c_driver.missing_msvc_is_a_result", &test_missing_msvc_is_a_result, nullptr},
         {"c_driver.discovers_real_msvc", &test_discovers_real_msvc, nullptr},
     };

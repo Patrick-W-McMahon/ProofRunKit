@@ -46,7 +46,7 @@ prk.addTest('hello.printsGreeting', () => {
 | `kind` | `"executable"` (default), `"object"` (compile one source only: `-c` / `/c`), `"static_library"` (archive object files with `ar rcs` / `lib /OUT:`), or `"shared_library"` (`-shared` (+`-fPIC` off Windows) / `/LD`). |
 | `libraries`, `library_dirs` / `libraryDirs` | Libraries to link: `"m"` becomes `-lm` or `m.lib`; a name with a `.` (`"libfoo.a"`, `"foo.lib"`) is passed as a file. Folders become `-L` or `/link /LIBPATH:`. |
 | `archiver` | Archiver override for static libraries, e.g. `"x86_64-w64-mingw32-ar"`; needs a `compiler` family. |
-| `msvc_arch` / `msvcArch` | vcvarsall architecture for MSVC discovery: `x64`, `x86`, `arm64`, or a cross pair such as `x64_x86`. Default: the architecture of this ProofRunKit build. |
+| `msvc_arch` / `msvcArch` | vcvarsall architecture for MSVC discovery: `x64`, `x86`, `arm64`, or a cross pair such as `x64_x86`. Default: the architecture of this ProofRunKit build. When set, `cl` on PATH is not used: discovery always runs for that architecture (#132). |
 | `language` | `"c"` (default) or `"c++"`; picks `g++` / `clang++` and adds `/EHsc` for `cl`. |
 | `compiler` | `"auto"` (default), `"gcc"`, `"clang"`, or `"msvc"`. |
 | `program` | Compiler program override, e.g. `"x86_64-w64-mingw32-gcc"` or `"clang-18"`; needs a `compiler` family. |
@@ -105,7 +105,9 @@ only when a compiler fails to start; a compiler that runs and reports errors is 
 ## MSVC discovery (vswhere and vcvarsall)
 
 When the MSVC family is chosen (explicitly or by AUTO) and `cl` (or `lib`) is not on PATH, ProofRunKit finds Visual
-Studio itself, so tests do not need a Developer Command Prompt:
+Studio itself, so tests do not need a Developer Command Prompt. An explicit `msvc_arch` / `msvcArch` skips the PATH
+lookup and always uses discovery, because a `cl` on PATH targets whatever architecture the calling shell was prepared
+for (#132):
 
 1. `"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires
    Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath -utf8 -nologo`, started directly (the

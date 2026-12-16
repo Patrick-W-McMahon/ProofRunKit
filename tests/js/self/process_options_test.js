@@ -47,10 +47,13 @@ prk.describe('js_process_options', () => {
     });
 
     prk.addTest('kills_a_process_that_times_out', () => {
+        const plainSpawn = runChild({args: ['exit', '0']});
         const result = runChild({args: ['sleep', '10000'], timeoutMs: 300});
         prk.expectEqual(result.outcome, 'timed out');
         prk.expectFalse(result.ok);
-        prk.expectLessThan(result.elapsedMs, 8000);
+        prk.expectTrue(result.elapsedMs < 8000,
+            'the child should be stopped early: a 300 ms timeout took ' + result.elapsedMs +
+            ' ms (a plain spawn of the same program took ' + plainSpawn.elapsedMs + ' ms)');
     });
 
     prk.addTest('limits_captured_output', () => {

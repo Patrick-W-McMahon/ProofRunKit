@@ -1,5 +1,6 @@
 // Coverage for #55. The native harness still checks the C ABI directly.
 const fixture = '${self_fixtures}/registry_fixture.js';
+const utf8Fixtures = ['${self_fixtures}/utf8_messages.js', '${config_dir}/tests/lua/self/fixtures/utf8_messages.lua'];
 
 function runPrk(args) {
     return prk.runProcess({program: './proofrunkit', args, env: {PRK_OFFLINE: '1'}, timeoutMs: 60000});
@@ -33,5 +34,45 @@ prk.describe('registry_runner', () => {
         prk.expectFalse(failed.message.includes(':drop-end'), 'truncated suffix must not appear');
         prk.expectEqual(next.name, 'runner.after_long_message');
         prk.expectEqual(next.outcome, 'passed');
+    });
+
+    prk.addTest('truncation_preserves_utf8_characters_in_json', () => {
+        for (const fixturePath of utf8Fixtures) {
+            const result = runPrk(['run', '--json', fixturePath]);
+            prk.expectExitCode(result, 1);
+            const report = JSON.parse(result.stdout);
+            prk.expectEqual(report.summary.failed, 24);
+            prk.expectEqual(report.summary.skipped, 12);
+            for (const test of report.tests) {
+                prk.expectFalse(test.message.includes('\uFFFD'), 'truncation must not split a UTF-8 character');
+                const expected = test.name.includes('.two_') ? 'é' : test.name.includes('.three_') ? '€' : '😀';
+                prk.expectTrue(test.message.endsWith(expected), 'each message ends at a complete character');
+            }
+        }
+    });
+
+    prk.addTest('load_errors_preserve_utf8_when_truncated', () => {
+        for (const [extension, fixturePath] of [
+            ['lua', '${config_dir}/tests/lua/self/fixtures/utf8_load_error.lua'],
+            ['js', '${self_fixtures}/utf8_load_error.js'],
+        ]) {
+            const result = runPrk(['run', fixturePath]);
+            prk.expectExitCode(result, 4);
+            prk.expectContains(result.stderr, '😀');
+            prk.expectFalse(result.stderr.includes('\uFFFD'), extension + ' load error must retain valid UTF-8');
+        }
+    });
+
+    prk.addTest('truncation_preserves_utf8_in_junit', () => {
+        for (const fixturePath of utf8Fixtures) {
+            const result = runPrk(['run', '--reporter', 'junit', fixturePath]);
+            prk.expectExitCode(result, 1);
+            prk.expectContains(result.stdout, 'tests="36" failures="24" errors="0" skipped="12"');
+            prk.expectFalse(result.stdout.includes('\uFFFD'), 'JUnit output must retain valid UTF-8');
+            prk.expectContains(result.stdout, 'é');
+            prk.expectContains(result.stdout, '€');
+            prk.expectContains(result.stdout, '😀');
+            prk.expectTrue(result.stdout.trimEnd().endsWith('</testsuites>'));
+        }
     });
 });

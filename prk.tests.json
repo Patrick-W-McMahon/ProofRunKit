@@ -79,6 +79,7 @@
     { "name": "mixed.lua_and_js_list", "command": ["${prk_under_test}", "list", "tests/lua/prk_lua_api_test.lua", "tests/js/prk_js_api_test.js"], "expect_output": "lua_api\\.reports_versions[\\s\\S]*js_suite\\.hooks_run_in_order" },
 
     { "name": "self.assertions", "run": "tests/lua/self/assertions_test.lua" },
+    { "name": "self.lua_error_contract", "run": "tests/js/self/lua_error_contract.js.in", "template": true },
     { "name": "self.suites_and_hooks", "run": "tests/lua/self/suites_and_hooks_test.lua" },
     { "name": "self.timing_and_files", "run": "tests/lua/self/timing_and_files_test.lua" },
     { "name": "self.tags", "run": "tests/lua/self/tags_test.lua", "args": ["--tag", "selected", "--exclude-tag", "excluded"], "expect_output": "3 tests: 2 passed, 0 failed, 1 skipped" },

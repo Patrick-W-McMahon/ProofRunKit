@@ -13,6 +13,18 @@ prk test --build-dir build\windows-msvc-x64-debug   # from the repository root: 
 prk test                                           # no build: tests the installed prk, skips build-only entries
 ```
 
+To run the full suite with an installed Windows x64 executable while using build-only helpers from a build tree,
+override both the tool folder and runner. `--build-dir` alone normally selects that build's executable:
+
+```powershell
+& 'C:\Program Files\ProofRunKit\proofrunkit.exe' test --build-dir build\codex-selfhost-x64 `
+  --var 'tool_dir=C:/Program Files/ProofRunKit' `
+  --var 'prk_under_test=C:/Program Files/ProofRunKit/proofrunkit.exe'
+```
+
+Replace the build directory and installation path if yours differ. The installed executable must support the
+schema and APIs used by the checked-in tests; the build tree supplies the native self-test and other helpers.
+
 CTest runs the same thing once (`prk_test_suite`). Since #96, `proofrunkit_selftest` has no CTest entry of its own;
 it runs once, as the `cpp.selftest` entry of `prk.tests.json`.
 
@@ -34,9 +46,9 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 
 ## What is left
 
-1. The 28 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
+1. The 29 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
    remainder needs fakes (timeouts, failed starts, custom memory/instruction limits).
-2. The 51 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
+2. The 50 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
 3. A new public function gets a prk script in `prk.tests.json` when scripts or the command line can reach it, and a
    C++ case only for the internals (CODE_STANDARDS.md).
 
@@ -45,8 +57,8 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 | Status | Cases | Where it runs now |
 | --- | ---: | --- |
 | Self-hosted | 89 | A prk script, or a `prk.tests.json` entry, checks the same behaviour. The C++ case was removed from `proofrunkit_selftest` (#96); the row below records what replaced it. |
-| Partly | 28 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
-| Internal only | 51 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
+| Partly | 29 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
+| Internal only | 50 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
 | **In `proofrunkit_selftest` now** | **79** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
 | **Mapped in total** | **168** | Every case the C++ self-test had before #96, plus the 7 `junit.*` cases added with #130. |
 
@@ -67,7 +79,7 @@ the behaviour now.
 | `core.runner.filter_selects_matching_names` | Self-hosted | tests/js/self/cli_test.js.in `runner.filter_selects_matching_names`; tests/lua/self/tags_test.lua |
 | `core.runner.uses_injected_clock_for_elapsed_ticks` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
 | `core.runner.first_failure_message_is_kept` | Self-hosted | tests/js/self/cli_test.js.in `runner.keeps_the_first_failure_message` |
-| `core.runner.long_messages_are_truncated` | Partly | `self.registry_runner` verifies the 511-byte ASCII limit in the JSON report and that the next case runs. The native test still verifies the buffer through a reporter callback. |
+| `core.runner.long_messages_are_truncated` | Partly | `self.registry_runner` verifies the 511-byte ASCII limit, UTF-8 boundaries in JSON, JUnit and load errors, and that the next case runs. The native test still verifies the buffer through a reporter callback. |
 | `core.runner.passes_user_state_and_runs_silently` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
 | `core.runner.rejects_null_registry` | Internal only | Injected clock, user state, NULL checks, and the fixed message buffer of the C runner. |
 | `core.runner.name_selection_rules` | Self-hosted | tests/js/self/cli_test.js.in `runner.filter_selects_matching_names`; tests/lua/self/tags_test.lua |
@@ -101,7 +113,7 @@ the behaviour now.
 | `hotpath.cycle_counter.implementation_name_matches_selection` | Self-hosted | tests/js/self/cli_test.js.in `cli.version_line_in_every_spelling` (implementation name in the version line) |
 | `hotpath.cycle_counter.assembly_is_in_use` | Internal only | Calls the Assembly hot path and its C fallback directly; scripts only see elapsed times (timing_and_files_test.lua `timing.*` covers the clock). |
 | `lua.engine.registers_and_runs_tests` | Self-hosted | Every Lua script in tests/lua |
-| `lua.engine.lua_errors_fail_with_traceback` | Partly | prk.tests.json `lua.sample_failure`; assertions_test.lua `messages_name_the_calling_line` |
+| `lua.engine.lua_errors_fail_with_traceback` | Partly | `self.lua_error_contract` checks error and assertion locations, traceback, and table errors through the JSON report; the native fallback checks the engine C API. |
 | `lua.engine.reports_syntax_and_load_errors` | Self-hosted | prk.tests.json `lua.sample_syntax_error`, `lua.sample_missing_file` |
 | `lua.sandbox.rejects_precompiled_bytecode` | Self-hosted | tests/lua/self/sandbox_test.lua `loads_text_but_not_bytecode` |
 | `lua.sandbox.hides_ambient_access` | Self-hosted | tests/lua/self/sandbox_test.lua `hides_ambient_access`; tests/lua/prk_lua_api_test.lua |
@@ -132,7 +144,7 @@ the behaviour now.
 | `lua.api.timeouts_stop_slow_tests` | Self-hosted | prk.tests.json `lua.timeout_option`, `lua.sample_infinite_loop` |
 | `lua.api.clock_and_timing` | Self-hosted | tests/lua/self/timing_and_files_test.lua `timing.*` |
 | `lua.api.file_checks_use_the_host` | Self-hosted | tests/lua/self/timing_and_files_test.lua `files.*` |
-| `lua.api.file_reads_respect_memory_limit` | Internal only | `self.hash` exercises an oversized file read through the CLI with a 1 MiB budget; the native check also exercises a 512 KiB injected limit. |
+| `lua.api.file_reads_respect_memory_limit` | Partly | `self.budget_recovery` checks an oversized file fails under a 1 MiB limit and the next test passes; `self.hash` also checks the catchable error. The native fallback uses a fake host and a 512 KiB limit. |
 | `cli.reporting.xml_escaping` | Self-hosted | tests/lua/self/reports_test.lua `junit.*` |
 | `cli.reporting.junit_splits_test_names` | Self-hosted | tests/lua/self/reports_test.lua `junit.*` |
 | `cli.reporting.junit_document` | Self-hosted | tests/lua/self/reports_test.lua `junit.*` |

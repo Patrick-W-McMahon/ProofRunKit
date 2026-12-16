@@ -56,6 +56,12 @@ void body_that_passes(PrkTestContext*, void*) {}
 void body_with_long_message(PrkTestContext* context, void*) {
     prk_fail_test(context, std::string(2000, 'x').c_str());
 }
+void body_with_long_utf8_message(PrkTestContext* context, void* user_state) {
+    std::string message(static_cast<std::size_t>(*static_cast<int*>(user_state)), 'x');
+    for (int index = 0; index < 200; ++index)
+        message += "\xf0\x9f\x98\x80";
+    prk_fail_test(context, message.c_str());
+}
 void body_that_counts_calls(PrkTestContext*, void* user_state) {
     *static_cast<int*>(user_state) += 1;
 }
@@ -84,6 +90,18 @@ void test_long_messages_are_truncated(PrkTestContext* context, void*) {
     PRK_EXPECT(prk_run_test_cases(registry.get(), nullptr, &reporter, nullptr) == PRK_STATUS_OK);
     PRK_EXPECT(recording.results.size() == 1);
     PRK_EXPECT(recording.results[0].message.size() == PRK_MESSAGE_CAPACITY - 1);
+    for (int prefix = 0; prefix < 4; ++prefix) {
+        const RegistryPointer unicode_registry = create_owned_registry();
+        PRK_EXPECT(register_named(*unicode_registry, "unicode", &body_with_long_utf8_message, &prefix) ==
+                   PRK_STATUS_OK);
+        RecordingReporterState unicode_recording;
+        const PrkReporter unicode_reporter = make_recording_reporter(unicode_recording);
+        PRK_EXPECT(prk_run_test_cases(unicode_registry.get(), nullptr, &unicode_reporter, nullptr) == PRK_STATUS_OK);
+        PRK_EXPECT(unicode_recording.results.size() == 1);
+        const std::string& message = unicode_recording.results[0].message;
+        PRK_EXPECT(message.size() < PRK_MESSAGE_CAPACITY);
+        PRK_EXPECT(message.ends_with("\xf0\x9f\x98\x80"));
+    }
 }
 
 void test_passes_user_state_and_runs_silently(PrkTestContext* context, void*) {

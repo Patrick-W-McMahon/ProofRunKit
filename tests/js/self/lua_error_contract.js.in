@@ -1,0 +1,14 @@
+const script = '${config_dir}/tests/lua/self/fixtures/error_contract.lua';
+
+prk.addTest('lua_error_contract.reports_tracebacks_and_error_values', () => {
+    const result = prk.runProcess({program: '${prk_under_test}', args: ['run', '--json', script]});
+    prk.expectExitCode(result, 1);
+    const report = JSON.parse(result.stdout);
+    prk.expectEqual(report.summary.failed, 3);
+    prk.expectDeepEqual(report.tests.map(test => test.name), ['error.exception', 'error.assertion', 'error.table']);
+    prk.expectTrue(report.tests.every(test => test.outcome === 'failed'));
+    prk.expectMatch(report.tests[0].message, /error_contract\.lua:1: boom/);
+    prk.expectContains(report.tests[0].message, 'stack traceback');
+    prk.expectMatch(report.tests[1].message, /error_contract\.lua:2: nope/);
+    prk.expectContains(report.tests[2].message, '(error object is a table value)');
+});

@@ -12,6 +12,10 @@ static void store_context_message(PrkTestContext* context, const char* text) {
     size_t length = strlen(source);
     if (length >= PRK_MESSAGE_CAPACITY) {
         length = PRK_MESSAGE_CAPACITY - 1;
+        /* If the first omitted byte is a UTF-8 continuation, omit its incomplete character too. */
+        while (length > 0 && ((unsigned char)source[length] & 0xc0u) == 0x80u) {
+            --length;
+        }
     }
     memcpy(context->message, source, length);
     context->message[length] = '\0';

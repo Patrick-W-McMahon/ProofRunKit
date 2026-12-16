@@ -176,7 +176,10 @@ static void prk_copy_lua_text(const char* text, char* out_text, size_t capacity)
         return;
     }
     const size_t length = strlen(text);
-    const size_t copied = length < capacity - 1 ? length : capacity - 1;
+    size_t copied = length < capacity - 1 ? length : capacity - 1;
+    while (copied < length && copied > 0 && ((unsigned char)text[copied] & 0xc0u) == 0x80u) {
+        --copied;
+    }
     memcpy(out_text, text, copied);
     out_text[copied] = '\0';
 }

@@ -80,9 +80,31 @@ static void prk_copy_js_text(const char* text, char* out_text, size_t capacity) 
         return;
     }
     const size_t length = strlen(text);
-    const size_t copied = length < capacity - 1 ? length : capacity - 1;
+    size_t copied = length < capacity - 1 ? length : capacity - 1;
+    while (copied < length && copied > 0 && ((unsigned char)text[copied] & 0xc0u) == 0x80u) {
+        --copied;
+    }
     memcpy(out_text, text, copied);
     out_text[copied] = '\0';
+}
+
+/** @brief Remove an incomplete final UTF-8 character after snprintf truncated a string. */
+static void prk_trim_js_truncated_text(char* text, size_t capacity, int written) {
+    if (text == NULL || capacity == 0 || written < 0 || (size_t)written < capacity)
+        return;
+    const size_t length = strlen(text);
+    size_t start = length;
+    while (start > 0 && ((unsigned char)text[start - 1] & 0xc0u) == 0x80u)
+        --start;
+    if (start == 0) {
+        text[0] = '\0';
+        return;
+    }
+    --start;
+    const unsigned char lead = (unsigned char)text[start];
+    const size_t width = (lead & 0xe0u) == 0xc0u ? 2 : (lead & 0xf0u) == 0xe0u ? 3 : (lead & 0xf8u) == 0xf0u ? 4 : 1;
+    if (length - start < width)
+        text[start] = '\0';
 }
 
 /** @brief Copies property @p name of @p object (converted to a string) into @p out_text. @return 1 when found. */
@@ -129,7 +151,8 @@ static int prk_format_js_syntax_error(const char* text, const char* stack, char*
     if (column <= location + 1 || strchr(location, '(') != NULL) {
         return 0; /* Not a bare "file:line:column" frame. */
     }
-    (void)snprintf(out_text, capacity, "%.*s %s", (int)(column - location), location, text);
+    const int written = snprintf(out_text, capacity, "%.*s %s", (int)(column - location), location, text);
+    prk_trim_js_truncated_text(out_text, capacity, written);
     return 1;
 }
 
@@ -176,7 +199,8 @@ static PrkScriptCallResult prk_describe_js_exception(PrkJsScript* script, JSValu
         (void)prk_copy_js_property_text(context, exception, "stack", stack, sizeof stack);
     }
     if (!prk_format_js_syntax_error(text, stack, out_text, capacity)) {
-        (void)snprintf(out_text, capacity, "%s%s%s", text, stack[0] != '\0' ? "\n" : "", stack);
+        const int written = snprintf(out_text, capacity, "%s%s%s", text, stack[0] != '\0' ? "\n" : "", stack);
+        prk_trim_js_truncated_text(out_text, capacity, written);
     }
     JS_FreeCString(context, text);
     return PRK_SCRIPT_CALL_FAILED;

@@ -178,6 +178,37 @@ void test_assembles_through_runner(PrkTestContext* context, void*) {
     PRK_EXPECT(prk_assemble_source(nullptr, &request, &result) == PRK_STATUS_INVALID_ARGUMENT);
 }
 
+void test_masm_tries_path_first_without_an_architecture(PrkTestContext* context, void*) {
+    FakeAssemblerRunner fake;
+    fake.missing = {"ml64", "ml"};
+    const PrkProcessRunner runner = fake.make_runner();
+    PrkAssembleRequest request{};
+    request.family = PRK_ASSEMBLER_MASM;
+    request.source = "add.asm";
+    request.output_path = "add.obj";
+    PrkCompileResult result{};
+    PRK_EXPECT(prk_assemble_source(&runner, &request, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(fake.programs ==
+               std::vector<std::string>({"ml64", "vswhere", "cmd.exe", "C:\\VS\\bin\\Hostx64\\x64\\ml64.exe"}));
+    prk_release_compile_result(&result);
+}
+
+void test_explicit_architecture_ignores_assembler_on_path(PrkTestContext* context, void*) {
+    FakeAssemblerRunner fake;  // ml is "on PATH" here: the fake finds every program except the discovery ones.
+    const PrkProcessRunner runner = fake.make_runner();
+    PrkAssembleRequest request{};
+    request.family = PRK_ASSEMBLER_MASM;
+    request.source = "add.asm";
+    request.output_path = "add.obj";
+    request.msvc_architecture = "x86";
+    PrkCompileResult result{};
+    PRK_EXPECT(prk_assemble_source(&runner, &request, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(!fake.programs.empty() && fake.programs.front() == "vswhere");
+    PRK_EXPECT(!fake.programs.empty() && fake.programs.back() == "C:\\VS\\bin\\Hostx64\\x64\\ml.exe");
+    PRK_EXPECT(result.is_msvc_discovered == 1);
+    prk_release_compile_result(&result);
+}
+
 void test_masm_falls_back_to_discovery(PrkTestContext* context, void*) {
     FakeAssemblerRunner fake;
     fake.missing = {"ml64", "ml"};
@@ -192,7 +223,7 @@ void test_masm_falls_back_to_discovery(PrkTestContext* context, void*) {
     PrkCompileResult result{};
     PRK_EXPECT(prk_assemble_source(&runner, &request, &result) == PRK_STATUS_OK);
     PRK_EXPECT(fake.programs ==
-               std::vector<std::string>({"ml64", "vswhere", "cmd.exe", "C:\\VS\\bin\\Hostx64\\x64\\ml64.exe"}));
+               std::vector<std::string>({"vswhere", "cmd.exe", "C:\\VS\\bin\\Hostx64\\x64\\ml64.exe"}));
     PRK_EXPECT(result.is_msvc_discovered == 1 && result.family == PRK_COMPILER_MSVC);
     prk_release_compile_result(&result);
     fake.programs.clear();
@@ -205,7 +236,7 @@ void test_masm_falls_back_to_discovery(PrkTestContext* context, void*) {
     request.msvc_toolchain = nullptr;
     PRK_EXPECT(prk_assemble_source(&runner, &request, &result) == PRK_STATUS_OK);
     PRK_EXPECT(result.process.outcome == PRK_PROCESS_FAILED_TO_START &&
-               std::strstr(result.process.error_message, "ml is not on PATH and MSVC discovery failed") != nullptr);
+               std::strstr(result.process.error_message, "MSVC discovery failed for architecture x64_x86:") != nullptr);
     prk_release_compile_result(&result);
 }
 
@@ -349,6 +380,10 @@ PrkStatus register_asm_driver_tests(PrkRegistry& registry) {
         {"asm_driver.parses_assembler_diagnostics", &test_parses_assembler_diagnostics, nullptr},
         {"asm_driver.assembles_through_runner", &test_assembles_through_runner, nullptr},
         {"asm_driver.masm_falls_back_to_discovery", &test_masm_falls_back_to_discovery, nullptr},
+        {"asm_driver.masm_tries_path_without_an_architecture", &test_masm_tries_path_first_without_an_architecture,
+         nullptr},
+        {"asm_driver.explicit_architecture_ignores_path", &test_explicit_architecture_ignores_assembler_on_path,
+         nullptr},
         {"asm_driver.lua_and_js_assemble", &test_lua_and_js_assemble, nullptr},
         {"asm_driver.assembles_links_and_runs", &test_assembles_links_and_runs, nullptr},
     };

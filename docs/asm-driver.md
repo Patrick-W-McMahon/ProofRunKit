@@ -51,7 +51,10 @@ The result is the `prk.compile` result ([c-cpp-driver.md](c-cpp-driver.md)) with
 
 ## Finding MASM
 
-MASM is tried on PATH first (`ml64` or `ml`, as in a Developer Prompt). If it is not there, ProofRunKit uses the same
+Without an explicit `msvc_arch` / `msvcArch`, MASM is tried on PATH first (`ml64` or `ml`, as in a Developer Prompt). With an
+explicit architecture the PATH is skipped, because a MASM on PATH belongs to whatever architecture the calling shell was
+prepared for (a 32-bit target would otherwise be assembled and linked with the 64-bit tools of an x64 Developer Prompt,
+#132). If MASM is not found on PATH (or the PATH is skipped), ProofRunKit uses the same
 MSVC discovery as the C driver (vswhere, then vcvarsall; see [c-cpp-driver.md](c-cpp-driver.md#msvc-discovery-vswhere-and-vcvarsall)) and
 runs the `ml64.exe` / `ml.exe` next to the discovered `cl.exe` with the vcvars environment. The discovery runs once per
 `prk run` and is shared with `prk.compile`. `msvc_discovered` / `msvcDiscovered` is `true` when it was used.
@@ -62,6 +65,7 @@ A missing assembler is returned, not raised: `outcome` is `"failed to start"` an
 `ml64 is not on PATH and MSVC discovery failed: ...`). Nothing reports success without running a real assembler, so a
 test can `prk.skip_test` on a machine without one. On Linux and macOS GAS and NASM work wherever they are installed;
 MASM is Windows only.
+With an explicit architecture, the error names that architecture instead of saying PATH was checked.
 
 ## Tests
 

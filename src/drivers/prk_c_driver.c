@@ -197,13 +197,34 @@ static PrkStatus retry_with_discovered_msvc(const PrkProcessRunner* runner, cons
         prk_release_compile_result(out_result);
         return run_tool(runner, request, PRK_COMPILER_MSVC, toolchain, out_result);
     }
-    (void)snprintf(out_result->process.error_message, sizeof out_result->process.error_message,
-                   "%.60s is not on PATH and MSVC discovery failed: %.140s", out_result->compiler_program,
-                   toolchain->error_message);
+    if (request->msvc_architecture != NULL) {
+        (void)snprintf(out_result->process.error_message, sizeof out_result->process.error_message,
+                       "MSVC discovery failed for architecture %.24s: %.170s", request->msvc_architecture,
+                       toolchain->error_message);
+    } else {
+        (void)snprintf(out_result->process.error_message, sizeof out_result->process.error_message,
+                       "%.60s is not on PATH and MSVC discovery failed: %.140s", out_result->compiler_program,
+                       toolchain->error_message);
+    }
     return PRK_STATUS_OK;
 }
 
-/** @brief MSVC: a cached toolchain, else cl / lib from PATH, else discovery. */
+/**
+ * @brief Runs discovery for the requested architecture without trying cl / lib on PATH first. A cl on PATH belongs to
+ *        whichever architecture the calling shell was prepared for (#132), so it cannot honour an explicit target.
+ */
+static PrkStatus compile_with_discovery_only(const PrkProcessRunner* runner, const PrkCompileRequest* request,
+                                             PrkMsvcToolchain* toolchain, PrkCompileResult* out_result) {
+    memset(out_result, 0, sizeof *out_result);
+    out_result->family = PRK_COMPILER_MSVC;
+    out_result->kind = request->kind;
+    out_result->process.outcome = PRK_PROCESS_FAILED_TO_START;
+    const char* const program = choose_program(request, PRK_COMPILER_MSVC, NULL);
+    copy_text(program, strlen(program), out_result->compiler_program, sizeof out_result->compiler_program);
+    return retry_with_discovered_msvc(runner, request, toolchain, out_result);
+}
+
+/** @brief MSVC: a cached toolchain, else (without an explicit architecture) cl / lib from PATH, else discovery. */
 static PrkStatus compile_with_msvc(const PrkProcessRunner* runner, const PrkCompileRequest* request,
                                    PrkCompileResult* out_result) {
     PrkMsvcToolchain local_toolchain;
@@ -215,6 +236,8 @@ static PrkStatus compile_with_msvc(const PrkProcessRunner* runner, const PrkComp
     PrkStatus status;
     if (toolchain->is_found && !has_override) {
         status = run_tool(runner, request, PRK_COMPILER_MSVC, toolchain, out_result);
+    } else if (request->msvc_architecture != NULL && !has_override) {
+        status = compile_with_discovery_only(runner, request, toolchain, out_result);
     } else {
         status = run_tool(runner, request, PRK_COMPILER_MSVC, NULL, out_result);
         if (status == PRK_STATUS_OK && out_result->process.outcome == PRK_PROCESS_FAILED_TO_START && !has_override) {

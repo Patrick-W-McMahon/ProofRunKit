@@ -10,7 +10,7 @@
 
 # ProofRunKit
 
-**Change your tests without rebuilding your test runner.** ProofRunKit runs Lua and JavaScript tests from disk, can call the tools you already use, and reports results in the same format whether a developer, CI job, or coding agent runs them.
+**A test runner built primarily for AI bots and AI agents to automate their testing—and usable by humans too.** ProofRunKit runs Lua and JavaScript tests from disk without rebuilding the runner, shells out to the compilers and tools you already use, and reports results in a single consistent format for agents, developers, and CI jobs.
 
 Use it to check a CLI’s output, compile and exercise a small C++ fixture, or run an existing pytest or Vitest suite. A checked-in `prk.tests.json` brings those checks together behind one command, `prk test`.
 

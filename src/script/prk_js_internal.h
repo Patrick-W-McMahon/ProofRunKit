@@ -151,4 +151,11 @@ JSValue prk_make_js_compile_result(JSContext* context, const PrkCompileResult* r
  */
 int prk_add_js_assemble_api(JSContext* context, JSValueConst prk);
 
+/**
+ * @brief Adds prk.callNative to the prk object (prk_js_native.c, #136).
+ * @param context Context of the script. @param prk The prk object.
+ * @return 0, or -1 with an exception pending.
+ */
+int prk_add_js_native_api(JSContext* context, JSValueConst prk);
+
 #endif /* PROOFRUNKIT_PRK_JS_INTERNAL_H */

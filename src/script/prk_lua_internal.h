@@ -120,4 +120,11 @@ void prk_push_lua_process_result(lua_State* state, const PrkProcessResult* resul
  */
 int prk_add_lua_compile_api(lua_State* state);
 
+/**
+ * @brief Adds prk.call_native to the table on top of the stack (prk_lua_native.c, #136).
+ * @param state Lua state whose stack top is the prk table.
+ * @return 0. Side effects: may raise a Lua memory error.
+ */
+int prk_add_lua_native_api(lua_State* state);
+
 #endif /* PROOFRUNKIT_PRK_LUA_INTERNAL_H */

@@ -149,6 +149,12 @@ A missing program or a timeout is returned, not raised, so a test can check for 
 code [, message])` turns any unexpected result into a failure such as
 `build.lua:4: unexpected process result: expected exit code 0, got exit code 1` followed by bounded excerpts of the program's stdout and stderr (compilers such as MSVC report errors on stdout). The shared failure-message limit can omit later excerpts.
 
+### Native library fixtures
+
+`prk.call_native{library =, export =, signature =, args =, timeout_ms =}` calls a declared C export of a test-owned
+shared library in an isolated runner process, so Lua owns the assertions and no per-suite executable is built (#136).
+See [native library fixtures](native-fixtures.md).
+
 ### Compiling C and C++
 
 `prk.compile{sources = {...}, output = ..., kind = "executable" | "object" | "static_library" | "shared_library",
@@ -209,6 +215,7 @@ The JavaScript engine ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/is
 | `prk.run_process{program=, args=, cwd=, env=, inherit_env=, stdin=, timeout_ms=, output_limit=}` | `prk.runProcess({program, args, cwd, env, inheritEnv, stdin, timeoutMs, outputLimit})` |
 | result `exit_code`, `elapsed_ms`, `stdout_truncated` | result `exitCode`, `elapsedMs`, `stdoutTruncated` |
 | `prk.expect_exit_code(result, code)` | `prk.expectExitCode(result, code)` |
+| `prk.call_native{library=, export=, signature=, args=, timeout_ms=}` | `prk.callNative({library, export, signature, args, timeoutMs})` |
 | `prk.compile{..., library_dirs=, msvc_arch=, timeout_ms=}` | `prk.compile({..., libraryDirs, msvcArch, timeoutMs})` |
 | compile result `msvc_discovered` | compile result `msvcDiscovered` |
 

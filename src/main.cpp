@@ -17,8 +17,12 @@
 #include "cpp/command_line.hpp"
 #include "cpp/command_line_app.hpp"
 #include "cpp/suite/test_command.hpp"
+#include "proofrunkit/prk_native_fixture.h"
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == PRK_NATIVE_FIXTURE_RUNNER_ARGUMENT) {
+        return prk_run_native_fixture_runner(); /* Isolated native fixture runner (#136). */
+    }
     const std::unique_ptr<PrkRegistry, decltype(&prk_destroy_registry)> registry(prk_create_registry(),
                                                                                  &prk_destroy_registry);
     if (!registry) {

@@ -274,8 +274,6 @@ static int read_child_start_error(int* status_fd, ChildStartError* out_failure) 
 /** @brief Forks and execs; then pumps, reaps, and fills the result. Pipes are open on entry. */
 static PrkStatus spawn_with_pipes(const PrkProcessRequest* request, const char* program_path, char** argv,
                                   const char** envp, int pipes[4][2], PrkProcessResult* out_result) {
-    const uint64_t started_ms = read_monotonic_ms();
-    const uint64_t deadline_ms = started_ms + prk_get_effective_process_timeout_ms(request);
     const pid_t pid = fork();
     if (pid < 0) {
         return prk_set_process_start_failure("cannot start a process: fork failed", out_result);
@@ -297,6 +295,11 @@ static PrkStatus spawn_with_pipes(const PrkProcessRequest* request, const char* 
     const size_t limit =
         request->output_limit_bytes != 0 ? request->output_limit_bytes : PRK_PROCESS_DEFAULT_OUTPUT_LIMIT_BYTES;
     spawn.output.limit = spawn.error.limit = limit;
+    /* The child is created and exec has succeeded or failed here: its timeout budget starts now (#134), so
+       fork and exec time (for example a security scan of the program) is not taken from it. */
+    const uint64_t started_ms = read_monotonic_ms();
+    const uint64_t deadline_ms =
+        prk_compute_process_deadline_ms(started_ms, prk_get_effective_process_timeout_ms(request));
     if (has_start_failed) {
         close_fd(&spawn.input_fd);
         close_fd(&spawn.output_fd);

@@ -52,6 +52,10 @@ uint64_t prk_get_effective_process_timeout_ms(const PrkProcessRequest* request) 
     return request->timeout_ms != 0 ? request->timeout_ms : PRK_PROCESS_DEFAULT_TIMEOUT_MS;
 }
 
+uint64_t prk_compute_process_deadline_ms(uint64_t child_started_ms, uint64_t timeout_ms) {
+    return child_started_ms + timeout_ms;
+}
+
 void prk_release_process_result(PrkProcessResult* result) {
     if (result == NULL) {
         return;

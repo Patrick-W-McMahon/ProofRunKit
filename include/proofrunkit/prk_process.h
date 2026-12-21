@@ -48,7 +48,8 @@ typedef struct PrkProcessRequest {
                                          on top (same name replaces); 0: use only @p environment. */
     const char* standard_input;     /**< Bytes written to the child's stdin, then closed; may be NULL. */
     size_t standard_input_length;   /**< Bytes in @p standard_input. */
-    uint64_t timeout_ms;            /**< Wall-clock limit; 0 selects PRK_PROCESS_DEFAULT_TIMEOUT_MS. */
+    uint64_t timeout_ms;            /**< Wall-clock limit for the running child, counted from the end of process
+                                         creation (#134); 0 selects PRK_PROCESS_DEFAULT_TIMEOUT_MS. */
     size_t output_limit_bytes;      /**< Bytes kept per stream; 0 selects the default. More is drained and dropped. */
 } PrkProcessRequest;
 
@@ -74,7 +75,7 @@ typedef struct PrkProcessResult {
     char* standard_error;                           /**< Captured stderr; never NULL after a successful call. */
     size_t standard_error_length;                   /**< Bytes in @p standard_error. */
     int is_standard_error_truncated;                /**< 1 when stderr exceeded the output limit. */
-    uint64_t elapsed_ms;                            /**< Wall-clock time from start to exit or kill. */
+    uint64_t elapsed_ms;                            /**< From the end of process creation to exit or kill (#134). */
     char error_message[PRK_PROCESS_ERROR_CAPACITY]; /**< Why the start failed (FAILED_TO_START), else "". */
 } PrkProcessResult;
 

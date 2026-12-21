@@ -5,6 +5,7 @@
  *        Cases that prk scripts cover are in prk.tests.json (docs/self-hosting.md, #96).
  */
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -159,6 +160,48 @@ void test_reads_environment_variable(PrkTestContext* context, void*) {
     PRK_EXPECT(prk_duplicate_environment_variable(kName, nullptr) == 0);
 }
 
+/** @brief The timeout deadline is counted from the moment the child starts running, after creation (#134). */
+void test_counts_timeout_from_child_start(PrkTestContext* context, void*) {
+    PRK_EXPECT(prk_compute_process_deadline_ms(0, 300) == 300);
+    PRK_EXPECT(prk_compute_process_deadline_ms(1000, 300) == 1300);
+    /* A slow creation only moves the start later; the budget stays the full timeout. */
+    const std::uint64_t creation_ms = 5000;
+    PRK_EXPECT(prk_compute_process_deadline_ms(1000 + creation_ms, 300) - (1000 + creation_ms) == 300);
+    PrkProcessRequest request{};
+    request.executable = "tool";
+    PRK_EXPECT(prk_compute_process_deadline_ms(2000, prk_get_effective_process_timeout_ms(&request)) ==
+               2000 + PRK_PROCESS_DEFAULT_TIMEOUT_MS);
+    request.timeout_ms = PRK_PROCESS_MAX_TIMEOUT_MS;
+    PRK_EXPECT(prk_compute_process_deadline_ms(2000, prk_get_effective_process_timeout_ms(&request)) ==
+               2000 + PRK_PROCESS_MAX_TIMEOUT_MS);
+}
+
+/** @brief A child that sleeps briefly finishes within its timeout, and one that sleeps long is still killed. */
+void test_enforces_timeout_after_child_start(PrkTestContext* context, void*) {
+    const PrkProcessRunner runner = prk_get_system_process_runner();
+    const char* const quick_arguments[] = {"sleep", "50"};
+    PrkProcessRequest quick{};
+    quick.executable = PRK_SELFTEST_SPAWN_CHILD;
+    quick.arguments = quick_arguments;
+    quick.argument_count = 2;
+    quick.is_environment_inherited = 1;
+    quick.timeout_ms = 5000;
+    PrkProcessResult result{};
+    PRK_EXPECT(runner.spawn_process(runner.runner_state, &quick, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(result.outcome == PRK_PROCESS_EXITED && result.exit_code == 0);
+    prk_release_process_result(&result);
+
+    const char* const slow_arguments[] = {"sleep", "10000"};
+    PrkProcessRequest slow = quick;
+    slow.arguments = slow_arguments;
+    slow.timeout_ms = 300;
+    PRK_EXPECT(runner.spawn_process(runner.runner_state, &slow, &result) == PRK_STATUS_OK);
+    PRK_EXPECT(result.outcome == PRK_PROCESS_TIMED_OUT);
+    PRK_EXPECT(result.elapsed_ms >= 300);
+    PRK_EXPECT(result.elapsed_ms < 8000);
+    prk_release_process_result(&result);
+}
+
 }  // namespace
 
 PrkStatus register_process_spawn_tests(PrkRegistry& registry) {
@@ -168,6 +211,8 @@ PrkStatus register_process_spawn_tests(PrkRegistry& registry) {
         {"process.quotes_windows_arguments", &test_quotes_windows_arguments, nullptr},
         {"process.bounds_captured_output", &test_bounds_captured_output, nullptr},
         {"process.reads_environment_variable", &test_reads_environment_variable, nullptr},
+        {"process.counts_timeout_from_child_start", &test_counts_timeout_from_child_start, nullptr},
+        {"process.enforces_timeout_after_child_start", &test_enforces_timeout_after_child_start, nullptr},
     };
     return register_test_cases(registry, test_cases);
 }

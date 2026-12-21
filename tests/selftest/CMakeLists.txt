@@ -35,6 +35,9 @@ add_executable(prk_spawn_child prk_spawn_child.c)
 target_link_libraries(prk_spawn_child PRIVATE prk_process)
 prk_apply_project_warnings(prk_spawn_child)
 add_dependencies(proofrunkit_selftest prk_spawn_child)
+# Absolute path of the child program, so process.enforces_timeout_after_child_start (#134) can spawn it from
+# the C++ self-test whatever the working directory is.
+target_compile_definitions(proofrunkit_selftest PRIVATE "PRK_SELFTEST_SPAWN_CHILD=\"$<TARGET_FILE:prk_spawn_child>\"")
 
 # A standalone C99 / C++ consumer of the single-header native protocol (#102).
 add_executable(prk_native_sample ../native/sample.c)

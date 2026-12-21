@@ -8,6 +8,7 @@
 #define PROOFRUNKIT_SRC_PROCESS_PRK_PROCESS_INTERNAL_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "proofrunkit/prk_process.h"
 
@@ -70,6 +71,18 @@ PrkStatus prk_merge_process_environment(const char* const* parent_entries, size_
  */
 PrkStatus prk_format_windows_command_line(const char* executable, const char* const* arguments, size_t argument_count,
                                           char** out_command_line);
+
+/**
+ * @brief Computes the deadline of a child's execution timeout.
+ * @param child_started_ms Monotonic clock reading taken once the child has been created and is running
+ *        (Windows: after CreateProcessW and ResumeThread; POSIX: after fork and a successful exec).
+ * @param timeout_ms Effective timeout from prk_get_effective_process_timeout_ms().
+ * @return @p child_started_ms + @p timeout_ms. Pure.
+ *
+ * The deadline starts after process creation (#134), so time spent creating the process (for example while
+ * security software scans a newly built executable) is not taken from the child's timeout budget.
+ */
+uint64_t prk_compute_process_deadline_ms(uint64_t child_started_ms, uint64_t timeout_ms);
 
 /**
  * @brief Clears @p out_result and sets it to "failed to start" with @p message.

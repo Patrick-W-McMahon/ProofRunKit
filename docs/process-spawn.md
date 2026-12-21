@@ -27,7 +27,7 @@ if (runner.spawn_process(runner.runner_state, &request, &result) == PRK_STATUS_O
 | Environment | `is_environment_inherited = 1` starts from the caller's environment and applies `environment` (`"NAME=VALUE"`) on top; the same name replaces (case-insensitively on Windows). `0` passes only `environment`. |
 | Working directory | `working_directory`, or the caller's when NULL or empty. A missing directory is a start failure. |
 | Standard input | `standard_input` bytes are written, then stdin is closed; with none the child sees end of file at once. |
-| Timeout | Always on: `timeout_ms`, or 60 s when 0, at most 24 h. At the deadline the process **and its descendants** are killed (Windows: a kill-on-close job object; POSIX: SIGKILL to its process group) and the outcome is `PRK_PROCESS_TIMED_OUT`. |
+| Timeout | Always on: `timeout_ms`, or 60 s when 0, at most 24 h. The timeout is counted from the moment the child has been created and starts running (Windows: after `CreateProcessW` and resuming the suspended child; POSIX: after `fork` and a successful `exec`), so time spent creating the process, for example while security software scans a newly built executable, is not taken from the child's budget (#134). `elapsed_ms` is measured from the same moment. At the deadline the process **and its descendants** are killed (Windows: a kill-on-close job object; POSIX: SIGKILL to its process group) and the outcome is `PRK_PROCESS_TIMED_OUT`. |
 | Output | stdout and stderr are captured separately and concurrently (no pipe deadlock). Each keeps at most `output_limit_bytes` (16 MiB by default); the rest is drained, dropped, and flagged `is_standard_*_truncated`. Buffers are NUL-terminated and may contain NUL bytes. |
 | Outcome | `PRK_PROCESS_EXITED` (with `exit_code`; Windows codes are 32-bit, e.g. `0xC0000005` reads as a negative `int`), `PRK_PROCESS_TIMED_OUT`, `PRK_PROCESS_FAILED_TO_START` (with `error_message`, e.g. `executable not found: gcc`), or `PRK_PROCESS_SIGNALED` (POSIX). |
 | Errors | `PRK_STATUS_INVALID_ARGUMENT` for a malformed request, `PRK_STATUS_OUT_OF_MEMORY`; a missing program or a timeout is **not** an error status but a result, so callers always report it. |
@@ -45,7 +45,7 @@ one. Fake runners must allocate output buffers with `malloc`, because `prk_relea
 | --- | --- |
 | `src/process/prk_process.c` | Portable and pure: validation, defaults, bounded output buffers, the environment merge, Windows quoting. |
 | `src/process/prk_process_windows.c` | `CreateProcessW` (suspended, `CREATE_NO_WINDOW`, only the three pipe handles inherited via `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`), job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, one thread per pipe, `GetTickCount64` deadline. |
-| `src/process/prk_process_posix.c` | `fork`/`execve` in a new process group, `poll` with a `CLOCK_MONOTONIC` deadline, exec errors reported over a close-on-exec pipe. Linux and macOS are not supported spawn hosts yet (#34, #35); this adapter lets the box builds and sanitizers exercise the layer. |
+| `src/process/prk_process_posix.c` | `fork`/`execve` in a new process group, `poll` with a `CLOCK_MONOTONIC` deadline, `exec` errors reported over a close-on-exec pipe. Linux and macOS are not supported spawn hosts yet (#34, #35); this adapter lets the box builds and sanitizers exercise the layer. |
 
 This is a practical first control, not an OS sandbox: the child runs with the caller's user rights. Job-object
 hardening beyond kill-on-close (memory or CPU limits, UI restrictions) can be added later.

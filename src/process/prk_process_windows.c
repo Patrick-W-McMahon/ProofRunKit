@@ -331,8 +331,6 @@ static PrkStatus spawn_prepared(WindowsSpawn* spawn, const PrkProcessRequest* re
                                 const wchar_t* directory, wchar_t* environment, PrkProcessResult* out_result) {
     PROCESS_INFORMATION process;
     memset(&process, 0, sizeof process);
-    const ULONGLONG started_ms = GetTickCount64();
-    const ULONGLONG deadline_ms = started_ms + prk_get_effective_process_timeout_ms(request);
     const DWORD error = create_child_process(spawn, command_line, directory, environment, &process);
     close_handle(&spawn->child_input);
     close_handle(&spawn->child_output);
@@ -349,6 +347,10 @@ static PrkStatus spawn_prepared(WindowsSpawn* spawn, const PrkProcessRequest* re
     PrkStatus status = PRK_STATUS_OUT_OF_MEMORY;
     if (start_pipe_threads(spawn)) {
         (void)ResumeThread(process.hThread);
+        /* The child starts running here: its timeout budget begins after creation (#134). */
+        const ULONGLONG started_ms = GetTickCount64();
+        const ULONGLONG deadline_ms =
+            prk_compute_process_deadline_ms(started_ms, prk_get_effective_process_timeout_ms(request));
         const int is_killed = wait_for_child(spawn, process.hProcess, deadline_ms);
         status = finish_result(spawn, process.hProcess, is_killed, started_ms, out_result);
     } else {

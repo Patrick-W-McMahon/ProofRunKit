@@ -1,0 +1,55 @@
+/**
+ * @file prk_native_internal.h
+ * @brief Internal declarations shared by the native fixture modules (#136).
+ */
+#ifndef PROOFRUNKIT_PRK_NATIVE_INTERNAL_H
+#define PROOFRUNKIT_PRK_NATIVE_INTERNAL_H
+
+#include <stdio.h>
+
+#include "proofrunkit/prk_native_fixture.h"
+
+/** @brief Protocol header line. */
+#define PRK_NATIVE_PROTOCOL_HEADER "PRKNF1"
+
+/**
+ * @brief Builds the request text for the isolated runner in memory (malloc'd; free it).
+ * @return PRK_STATUS_OK or PRK_STATUS_OUT_OF_MEMORY.
+ */
+PrkStatus prk_build_native_request_text(const char* library, const char* export_name, const char* signature,
+                                        const PrkNativeArgument* arguments, size_t argument_count, char** out_text,
+                                        size_t* out_length);
+
+/** @brief A decoded request. Owns its strings and argument buffers. */
+typedef struct PrkNativeRequest {
+    char* library;
+    char* export_name;
+    char* signature;
+    PrkNativeArgument arguments[PRK_NATIVE_MAX_PARAMETERS + 1];
+    unsigned char* argument_bytes[PRK_NATIVE_MAX_PARAMETERS + 1];
+    size_t argument_count;
+} PrkNativeRequest;
+
+/** @brief Parses a request read from @p text. @return 1 on success. */
+int prk_parse_native_request(const char* text, PrkNativeRequest* out_request);
+/** @brief Releases a decoded request. */
+void prk_release_native_request(PrkNativeRequest* request);
+
+/** @brief Writes one response line block for @p result to @p out. */
+void prk_write_native_response(FILE* out, const PrkNativeCallResult* result);
+/** @brief Parses a response from @p text (which may be preceded by fixture output lines). @return 1 when found. */
+int prk_parse_native_response(const char* text, size_t length, PrkNativeCallResult* out_result);
+
+/**
+ * @brief Loads @p library, finds @p export_name, checks arguments, calls the function, and fills @p out_result.
+ *        Runs only inside the isolated runner.
+ */
+void prk_execute_native_fixture_call(const char* library, const char* export_name, const char* signature,
+                                     const PrkNativeArgument* arguments, size_t argument_count,
+                                     PrkNativeCallResult* out_result);
+
+/** @brief Calls the symbol with the declared signature. @return 0, or -1 when the signature form is not dispatched. */
+int prk_invoke_native_function(void* symbol, const PrkNativeSignature* signature, const PrkNativeArgument* arguments,
+                               PrkNativeCallResult* out_result);
+
+#endif /* PROOFRUNKIT_PRK_NATIVE_INTERNAL_H */

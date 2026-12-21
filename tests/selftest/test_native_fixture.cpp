@@ -1,0 +1,162 @@
+/**
+ * @file test_native_fixture.cpp
+ * @brief Unit tests for the pure logic of native library fixtures (#136): signature parsing, export-name and
+ *        fixture-path checks, argument matching, the runner protocol, and runner-end classification.
+ */
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "proofrunkit/prk_native_fixture.h"
+#include "selftest_support.hpp"
+
+/* Protocol functions are internal to src/native; declare the one tested here. */
+extern "C" {
+int prk_parse_native_response(const char* text, size_t length, PrkNativeCallResult* out_result);
+}
+
+namespace prk::selftest {
+
+namespace {
+
+void test_parses_supported_signatures(PrkTestContext* context, void*) {
+    PrkNativeSignature signature{};
+    const char* problem = nullptr;
+    PRK_EXPECT(prk_parse_native_signature("i32(i32, i32)", &signature, &problem) == 1);
+    PRK_EXPECT(signature.return_type == PRK_NATIVE_I32);
+    PRK_EXPECT(signature.parameter_count == 2);
+    PRK_EXPECT(signature.parameter_types[1] == PRK_NATIVE_I32);
+    PRK_EXPECT(prk_parse_native_signature("  void ( ) ", &signature, &problem) == 1);
+    PRK_EXPECT(signature.return_type == PRK_NATIVE_VOID && signature.parameter_count == 0);
+    PRK_EXPECT(prk_parse_native_signature("i32(i32,inout_bytes)", &signature, &problem) == 1);
+    PRK_EXPECT(signature.parameter_types[1] == PRK_NATIVE_INOUT_BYTES);
+    PRK_EXPECT(prk_parse_native_signature("f64(f64, f64, f64)", &signature, &problem) == 1);
+    PRK_EXPECT(signature.parameter_count == 3);
+}
+
+void test_rejects_unsupported_signatures(PrkTestContext* context, void*) {
+    PrkNativeSignature signature{};
+    const char* problem = nullptr;
+    const char* const bad[] = {"",
+                               "i64(i32)",
+                               "i32",
+                               "i32(void)",
+                               "i32(i32,)",
+                               "ptr(i32)",
+                               "i32(i32) x",
+                               "i32(i32, i32, i32, i32)",
+                               "i32(bytes, bytes, bytes, bytes)"};
+    for (size_t index = 0; index < sizeof bad / sizeof bad[0]; ++index) {
+        PRK_EXPECT(prk_parse_native_signature(bad[index], &signature, &problem) == 0);
+        PRK_EXPECT(problem != nullptr && problem[0] != '\0');
+    }
+    PRK_EXPECT(prk_parse_native_signature(nullptr, &signature, &problem) == 0);
+    PRK_EXPECT(prk_parse_native_signature("i32()", &signature, &problem) == 1);
+}
+
+void test_checks_export_names_and_fixture_paths(PrkTestContext* context, void*) {
+    PRK_EXPECT(prk_is_native_export_name_valid("fixture_add") == 1);
+    PRK_EXPECT(prk_is_native_export_name_valid("_x9") == 1);
+    PRK_EXPECT(prk_is_native_export_name_valid("9bad") == 0);
+    PRK_EXPECT(prk_is_native_export_name_valid("bad-name") == 0);
+    PRK_EXPECT(prk_is_native_export_name_valid("") == 0);
+    PRK_EXPECT(prk_is_native_export_name_valid(nullptr) == 0);
+    PRK_EXPECT(prk_is_native_fixture_path_explicit("./libfixture.so") == 1);
+    PRK_EXPECT(prk_is_native_fixture_path_explicit("build\\fixture.dll") == 1);
+    PRK_EXPECT(prk_is_native_fixture_path_explicit("/tmp/libfixture.so") == 1);
+    PRK_EXPECT(prk_is_native_fixture_path_explicit("libc.so.6") == 0);
+    PRK_EXPECT(prk_is_native_fixture_path_explicit("kernel32.dll") == 0);
+    PRK_EXPECT(prk_is_native_fixture_path_explicit("") == 0);
+}
+
+void test_matches_arguments_to_signature(PrkTestContext* context, void*) {
+    PrkNativeSignature signature{};
+    const char* problem = nullptr;
+    PRK_EXPECT(prk_parse_native_signature("i32(i32, inout_bytes)", &signature, &problem) == 1);
+    PrkNativeArgument arguments[3]{};
+    arguments[0].type = PRK_NATIVE_I32;
+    arguments[0].integer = -7;
+    arguments[1].type = PRK_NATIVE_INOUT_BYTES;
+    const unsigned char state[] = {1, 2, 3};
+    arguments[1].bytes = state;
+    arguments[1].byte_count = sizeof state;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 1);
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 1, &problem) == 0);
+    arguments[0].integer = int64_t{1} << 40;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 0);
+    arguments[0].integer = 1;
+    arguments[1].type = PRK_NATIVE_BYTES;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 0);
+    arguments[1].type = PRK_NATIVE_INOUT_BYTES;
+    arguments[1].byte_count = PRK_NATIVE_MAX_BUFFER_BYTES + 1;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 0);
+
+    PRK_EXPECT(prk_parse_native_signature("i32(u32, out_bytes)", &signature, &problem) == 1);
+    arguments[0].type = PRK_NATIVE_U32;
+    arguments[0].integer = -1;
+    arguments[1].type = PRK_NATIVE_OUT_BYTES;
+    arguments[1].integer = 4;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 0);
+    arguments[0].integer = 5;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 1);
+    arguments[1].integer = static_cast<int64_t>(PRK_NATIVE_MAX_BUFFER_BYTES) + 1;
+    PRK_EXPECT(prk_do_native_arguments_match(&signature, arguments, 2, &problem) == 0);
+}
+
+void test_names_every_status(PrkTestContext* context, void*) {
+    PRK_EXPECT(std::strcmp(prk_get_native_call_status_name(PRK_NATIVE_OK), "ok") == 0);
+    PRK_EXPECT(std::strcmp(prk_get_native_call_status_name(PRK_NATIVE_MISSING_FIXTURE), "missing_fixture") == 0);
+    PRK_EXPECT(std::strcmp(prk_get_native_call_status_name(PRK_NATIVE_MISSING_EXPORT), "missing_export") == 0);
+    PRK_EXPECT(
+        std::strcmp(prk_get_native_call_status_name(PRK_NATIVE_UNSUPPORTED_SIGNATURE), "unsupported_signature") == 0);
+    PRK_EXPECT(std::strcmp(prk_get_native_call_status_name(PRK_NATIVE_TIMED_OUT), "timeout") == 0);
+    PRK_EXPECT(std::strcmp(prk_get_native_call_status_name(PRK_NATIVE_CRASHED), "crash") == 0);
+}
+
+void test_classifies_runner_end(PrkTestContext* context, void*) {
+    PRK_EXPECT(prk_classify_native_runner_end(PRK_PROCESS_TIMED_OUT, 0) == PRK_NATIVE_TIMED_OUT);
+    PRK_EXPECT(prk_classify_native_runner_end(PRK_PROCESS_SIGNALED, 0) == PRK_NATIVE_CRASHED);
+    PRK_EXPECT(prk_classify_native_runner_end(PRK_PROCESS_EXITED, 134) == PRK_NATIVE_CRASHED);
+    PRK_EXPECT(prk_classify_native_runner_end(PRK_PROCESS_FAILED_TO_START, 0) == PRK_NATIVE_RUNNER_FAILED);
+}
+
+void test_round_trips_protocol_response(PrkTestContext* context, void*) {
+    const std::string text =
+        "noise from fixture\nPRKNF1\nstatus crash\nend\n\nPRKNF1\nstatus ok\nreturn i32 -3\noutput 0001ff\n"
+        "message -\nend\n";
+    PrkNativeCallResult result{};
+    PRK_EXPECT(prk_parse_native_response(text.data(), text.size(), &result) == 1);
+    PRK_EXPECT(result.status == PRK_NATIVE_OK);
+    PRK_EXPECT(result.return_type == PRK_NATIVE_I32 && result.integer_return == -3);
+    PRK_EXPECT(result.output_length == 3 && result.output[0] == 0 && result.output[1] == 1 && result.output[2] == 0xff);
+    prk_release_native_call_result(&result);
+
+    const std::string missing = "PRKNF1\r\nstatus missing_export\r\nmessage 6e6f7065\r\nend\r\n";
+    PRK_EXPECT(prk_parse_native_response(missing.data(), missing.size(), &result) == 1);
+    PRK_EXPECT(result.status == PRK_NATIVE_MISSING_EXPORT);
+    PRK_EXPECT(std::strcmp(result.message, "nope") == 0);
+    prk_release_native_call_result(&result);
+
+    const std::string broken = "PRKNF1\nstatus ok\n";
+    PRK_EXPECT(prk_parse_native_response(broken.data(), broken.size(), &result) == 0);
+    prk_release_native_call_result(&result);
+    PRK_EXPECT(prk_parse_native_response("nothing here", 12, &result) == 0);
+    prk_release_native_call_result(&result);
+}
+
+}  // namespace
+
+PrkStatus register_native_fixture_tests(PrkRegistry& registry) {
+    const PrkTestCase test_cases[] = {
+        {"native_fixture.parses_supported_signatures", &test_parses_supported_signatures, nullptr},
+        {"native_fixture.rejects_unsupported_signatures", &test_rejects_unsupported_signatures, nullptr},
+        {"native_fixture.checks_export_names_and_fixture_paths", &test_checks_export_names_and_fixture_paths, nullptr},
+        {"native_fixture.matches_arguments_to_signature", &test_matches_arguments_to_signature, nullptr},
+        {"native_fixture.names_every_status", &test_names_every_status, nullptr},
+        {"native_fixture.classifies_runner_end", &test_classifies_runner_end, nullptr},
+        {"native_fixture.round_trips_protocol_response", &test_round_trips_protocol_response, nullptr},
+    };
+    return register_test_cases(registry, test_cases);
+}
+
+}  // namespace prk::selftest

@@ -53,7 +53,7 @@ hooks, selection, and execution order are the same engine-neutral code, so both 
 | `prk.assemble({source, output, assembler, program, includes, defines, flags, werror, format, msvcArch, cwd, timeoutMs})` | Assembles one source into an object file with `ml64` / `ml` (found with vswhere when not on PATH), GNU `as`, or NASM, and returns the `prk.compile` fields with `assembler` instead of `compiler`. See [asm-driver.md](asm-driver.md). |
 | `prk.expectExitCode(result, code [, message])` | Fails with the exit code (or why the program did not run), the command line (compile and assemble results), and bounded excerpts of stdout and stderr. The shared failure-message limit can omit later excerpts. |
 | `print(...)`, `console.log(...)` | Write a line to the console (to stderr when stdout carries a JSON/JUnit report or a listing). |
-| `prk.version`, `prk.jsEngine` | `"0.1.1"`, `"QuickJS-ng 0.18.0"`. |
+| `prk.version`, `prk.jsEngine` | `"0.1.2"`, `"QuickJS-ng 0.18.0"`. |
 
 Registration functions may only be called while the script loads, not inside a test.
 

@@ -306,19 +306,18 @@ static int prk_is_tag_selection_met(const PrkTestPlan* plan, size_t suite, const
 
 static void prk_run_planned_test(PrkTestContext* context, void* test_state);
 
-/** @brief Stores @p test in the plan's list. @return 1 on success, 0 when memory runs out. */
-static int prk_append_planned_test(PrkTestPlan* plan, PrkPlannedTest* test) {
-    if (plan->test_count == plan->test_capacity) {
-        const size_t capacity = plan->test_capacity == 0 ? 8 : plan->test_capacity * 2;
-        PrkPlannedTest** const grown = (PrkPlannedTest**)realloc(plan->tests, capacity * sizeof(PrkPlannedTest*));
-        if (grown == NULL) {
-            return 0;
-        }
-        plan->tests = grown;
-        plan->test_capacity = capacity;
+/** @brief Makes room for one more test in the plan's list. @return 1 on success, 0 when memory runs out. */
+static int prk_reserve_planned_test(PrkTestPlan* plan) {
+    if (plan->test_count < plan->test_capacity) {
+        return 1;
     }
-    plan->tests[plan->test_count] = test;
-    plan->test_count += 1;
+    const size_t capacity = plan->test_capacity == 0 ? 8 : plan->test_capacity * 2;
+    PrkPlannedTest** const grown = (PrkPlannedTest**)realloc(plan->tests, capacity * sizeof(PrkPlannedTest*));
+    if (grown == NULL) {
+        return 0;
+    }
+    plan->tests = grown;
+    plan->test_capacity = capacity;
     return 1;
 }
 
@@ -363,12 +362,11 @@ PrkStatus prk_add_planned_test(PrkTestPlan* plan, PrkRegistry* registry, const P
         test->body = options->body;
         test->timeout_ms = options->timeout_ms != 0 ? options->timeout_ms : plan->default_timeout_ms;
         test->skip_reason = options->skip_reason != NULL ? prk_copy_plan_text(options->skip_reason) : NULL;
-        const int is_complete = options->skip_reason == NULL || test->skip_reason != NULL;
+        /* Reserve before registering: a script can catch the error, so a registered test must never be freed (#143). */
+        const int is_complete =
+            (options->skip_reason == NULL || test->skip_reason != NULL) && prk_reserve_planned_test(plan);
         const PrkTestCase test_case = {full_name, &prk_run_planned_test, test};
         status = is_complete ? prk_register_test_case(registry, &test_case) : PRK_STATUS_OUT_OF_MEMORY;
-        if (status == PRK_STATUS_OK && !prk_append_planned_test(plan, test)) {
-            status = PRK_STATUS_OUT_OF_MEMORY; /* The registry keeps a test we cannot run safely; fail the load. */
-        }
     }
     free(full_name);
     if (status != PRK_STATUS_OK) {
@@ -379,6 +377,9 @@ PrkStatus prk_add_planned_test(PrkTestPlan* plan, PrkRegistry* registry, const P
         free(test);
         return status;
     }
+    /* The registry points to test from here on, so nothing below may fail or allocate. */
+    plan->tests[plan->test_count] = test;
+    plan->test_count += 1;
     prk_count_test_in_suites(plan, suite);
     if (out_was_selected != NULL) {
         *out_was_selected = 1;

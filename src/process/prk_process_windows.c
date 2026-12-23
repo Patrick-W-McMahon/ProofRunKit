@@ -269,10 +269,11 @@ static DWORD create_child_process(WindowsSpawn* spawn, wchar_t* command_line, co
 }
 
 /** @brief Waits for the process, then for the pipe threads; kills the job at the deadline. */
-static int wait_for_child(WindowsSpawn* spawn, HANDLE process, ULONGLONG deadline_ms) {
-    int is_killed = 0;
+static int wait_for_child(WindowsSpawn* spawn, HANDLE process, ULONGLONG deadline_ms, int expired_before_resume) {
+    int is_killed = expired_before_resume;
     ULONGLONG now = GetTickCount64();
-    if (WaitForSingleObject(process, now < deadline_ms ? (DWORD)(deadline_ms - now) : 0) != WAIT_OBJECT_0) {
+    if (WaitForSingleObject(process, expired_before_resume ? 0 : now < deadline_ms ? (DWORD)(deadline_ms - now) : 0)
+        != WAIT_OBJECT_0) {
         if (spawn->job == NULL || !TerminateJobObject(spawn->job, 1)) {
             (void)TerminateProcess(process, 1);
         }
@@ -347,13 +348,39 @@ static PrkStatus spawn_prepared(WindowsSpawn* spawn, const PrkProcessRequest* re
         close_handle(&spawn->job); /* Fall back to killing only the child on timeout. */
     }
     PrkStatus status = PRK_STATUS_OUT_OF_MEMORY;
-    if (start_pipe_threads(spawn)) {
-        (void)ResumeThread(process.hThread);
-        const int is_killed = wait_for_child(spawn, process.hProcess, deadline_ms);
-        status = finish_result(spawn, process.hProcess, is_killed, started_ms, out_result);
+    /* CreateProcessW is synchronous. Do not run a child whose deadline expired during creation or setup.
+       Before starting pipe threads, an expired suspended child has no user code or descendants to drain. */
+    ULONGLONG ready_ms = GetTickCount64();
+    if (ready_ms >= deadline_ms) {
+        if ((spawn->job != NULL && TerminateJobObject(spawn->job, 1)) ||
+            TerminateProcess(process.hProcess, 1) || WaitForSingleObject(process.hProcess, 0) == WAIT_OBJECT_0) {
+            if (WaitForSingleObject(process.hProcess, 2000) == WAIT_OBJECT_0) {
+                status = finish_result(spawn, process.hProcess, 1, started_ms, out_result);
+            } else {
+                status = prk_set_process_start_failure("cannot confirm expired suspended process terminated", out_result);
+            }
+        } else {
+            status = prk_set_process_start_failure("cannot terminate expired suspended process", out_result);
+        }
+    } else if (start_pipe_threads(spawn)) {
+        ready_ms = GetTickCount64();
+        const int expired = ready_ms >= deadline_ms;
+        if (expired || ResumeThread(process.hThread) == (DWORD)-1) {
+            /* Never resume after expiry, even if creation/setup used the entire deadline.
+               Use the existing job-and-pipe cleanup, and retain a forced timeout outcome. */
+            (void)wait_for_child(spawn, process.hProcess, GetTickCount64(), 1);
+            status = expired ? finish_result(spawn, process.hProcess, 1, started_ms, out_result)
+                             : prk_set_process_start_failure("cannot resume suspended process", out_result);
+        } else {
+            const int is_killed = wait_for_child(spawn, process.hProcess, deadline_ms, 0);
+            status = finish_result(spawn, process.hProcess, is_killed, started_ms, out_result);
+        }
     } else {
+        /* A partially initialized spawn must never run user code. */
         (void)TerminateProcess(process.hProcess, 1);
-        (void)ResumeThread(process.hThread);
+    }
+    if (status == PRK_STATUS_OK && out_result->outcome != PRK_PROCESS_FAILED_TO_START) {
+        out_result->suspended_startup_ms = ready_ms - started_ms;
     }
     close_handle(&process.hThread);
     close_handle(&process.hProcess);

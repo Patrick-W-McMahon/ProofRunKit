@@ -222,6 +222,7 @@ boundary for hostile code (see [DISCLAIMER.md](../DISCLAIMER.md)).
 | Libraries | Only `base`, `coroutine`, `table`, `string`, `math`, and `utf8`. The `io`, `os`, `package`, and `debug` libraries are not compiled into the executable at all. |
 | Removed functions | `dofile`, `loadfile`, `require`, and `string.dump`. |
 | `load` | Text chunks only; precompiled bytecode is rejected (also for the script file itself). |
+| `setmetatable` | Works as in standard Lua, except that a metatable with its own `__gc` field is an error: Lua runs finalizers without the instruction budget or the timeout, so one could hang `prk`. A `__gc` that is only inherited through `__index`, or added after `setmetatable`, is ignored, as in standard Lua. |
 | Memory | Each script's Lua state may hold at most 64 MiB. Exceeding it fails the current test with `memory limit of ... bytes exceeded`; the next test starts after a garbage collection. |
 | Instructions | Loading a script, and each test (its hooks and body together), may run at most 200 million Lua VM instructions. Exceeding the budget fails the test with `instruction limit of ... instructions exceeded`. Catching that error with `pcall` does not help: the script is stopped again at its next instruction. |
 | Time | Optional per-test wall-clock timeout (`timeout_ms` or `--timeout`), checked every 1000 instructions. |
@@ -264,20 +265,23 @@ on every build:
 | [`tests/lua/prk_lua_api_test.lua`](../tests/lua/prk_lua_api_test.lua) | `lua.api` | Versions, skips, and the sandbox (no `io`/`os`/`package`/`debug`, text-only `load`, safe libraries). |
 | [`tests/lua/self/assertions_test.lua`](../tests/lua/self/assertions_test.lua) | `self.assertions` | Every `prk.expect_*` assertion, passing and failing, including exact failure messages, `file:line:` locations, and catchable error objects. |
 | [`tests/lua/self/suites_and_hooks_test.lua`](../tests/lua/self/suites_and_hooks_test.lua) | `self.suites_and_hooks` | Suites, the order of the four hooks, shared fixtures, and registration-only-while-loading rules. |
+| [`tests/lua/self/registration_test.lua`](../tests/lua/self/registration_test.lua) | `self.registration` | Invalid and duplicate `prk.add_test` calls are rejected and leave accepted tests, their names, and their order unchanged. Runs with its JavaScript twin. |
 | [`tests/lua/self/timing_and_files_test.lua`](../tests/lua/self/timing_and_files_test.lua) | `self.timing_and_files` | The clock, `measure_elapsed_ms`, file checks against the source tree, and refusal of paths outside the working directory. |
 | [`tests/lua/self/tags_test.lua`](../tests/lua/self/tags_test.lua) | `self.tags` | `--tag` / `--exclude-tag` selection, tag inheritance, the skip option, and hooks of unselected suites not running. |
 | [`tests/lua/self/process_test.lua`](../tests/lua/self/process_test.lua) | `self.process` | `prk.run_process` starting `prk` itself: stdout, a non-zero exit with stderr, exact arguments, and a missing program as a result. |
 | [`tests/lua/self/compile_test.lua.in`](../tests/lua/self/compile_test.lua.in) | `self.compile` | `prk.compile` on the samples in `tests/drivers/c`: C and C++ programs built and run, warnings, `werror`, parsed errors; skips without a compiler. |
 | [`tests/lua/self/reports_test.lua`](../tests/lua/self/reports_test.lua) | `self.reports` (after the setup steps `reports_fixture` and `reports_builtin`) | The runner and reporters, end to end. The fixture runs write JSON and JUnit files with `--filter`, `--exclude-tag`, `--json-file`, and `--junit-file`. The script then checks totals, order, outcomes, name mapping, escaping, and the built-in cycle-counter checks. |
 | [`tests/lua/self/sandbox_test.lua`](../tests/lua/self/sandbox_test.lua) | `self.sandbox` | Ambient access hidden, text-only `load`, the memory limit as a catchable failure, `add_test` only while loading, versions. |
+| [`tests/lua/self/finalizers_test.lua`](../tests/lua/self/finalizers_test.lua) | `self.finalizers` | `__gc` rejected by `setmetatable`; inherited or late `__gc` never runs; other metamethods, standard errors, protected `prk` error objects, and native file buffers still work. |
 | [`tests/lua/self/process_options_test.lua`](../tests/lua/self/process_options_test.lua) | `self.process_options` | `prk.run_process` options with the `prk_spawn_child` helper: `env`, `inherit_env = false`, `cwd`, exact `stdin`, the timeout kill, and `output_limit`. |
 | [`tests/js/self/cli_test.js.in`](../tests/js/self/cli_test.js.in) | `self.cli` | The command line and runner by running `./proofrunkit`: help, usage errors, exit codes, the version line, order and counts, filters, JSON escapes, script problems, report errors, the Lua memory limit. |
 | [`tests/js/self/process_options_test.js`](../tests/js/self/process_options_test.js) | `js.process_options` | JavaScript twin of the process options test, plus rejected `prk.runProcess` options. |
+| [`tests/lua/self/process_reporting_test.lua`](../tests/lua/self/process_reporting_test.lua) | `self.process_reporting` | Failure text of `prk.expect_exit_code` with the `prk_spawn_child` helper: exit code, stdout then stderr, empty and long output, a timeout, and usage mistakes. Runs with its JavaScript twin. |
 | [`tests/js/self/reporting_cli_test.js.in`](../tests/js/self/reporting_cli_test.js.in) | `self.reporting_cli` | Console lines, JUnit on stdout, the original flag form, and `prk test` itself on the fixture configs in `tests/js/self/fixtures/suite` (combined summary, JSON, `--list`, setup failure, config errors). |
 | `proofrunkit_selftest` (C++) | `cpp.selftest` | The internal-only C/C++ cases, read from the harness's JSON report so each appears in the combined summary ([self-hosting.md](self-hosting.md)). |
 
 Samples under `tests/lua/samples/` show that failures, syntax errors, missing files, endless loops (instruction budget
-and `--timeout`) are reported correctly.
+and `--timeout`), and rejected `__gc` finalizers are reported correctly.
 
 The C++ harness `proofrunkit_selftest` now holds only cases that scripts cannot reach (#96): the C ABI directly
 (registry growth, invalid arguments, the memory limit, parser edge cases), fake runners, and injected services. It runs

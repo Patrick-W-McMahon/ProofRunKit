@@ -123,6 +123,9 @@ what is left out of it are described in
 failing test, a syntax error, and an endless loop that tries to catch the interrupt. The C++ self-test suite `js.*`
 covers the sandbox, budgets, async tests, assertions, suites, tags, and files.
 
-Self-hosted (#55): `tests/js/self/sandbox_test.js` (`self.sandbox`) checks the sandbox, the module loader,
-and versions; `tests/js/self/cli_test.js.in` (`self.cli`) runs `./proofrunkit` to check the whole command line and
-runner. [`self-hosting.md`](self-hosting.md) maps every C++ case to its prk equivalent.
+Self-hosted (#55): `tests/js/self/registration_test.js` (`self.registration`) checks that invalid and duplicate
+`prk.addTest` calls are rejected without changing the registry; `tests/js/self/sandbox_test.js` (`self.sandbox`)
+checks the sandbox, the module loader, and versions; `tests/js/self/cli_test.js.in` (`self.cli`) runs
+`./proofrunkit` to check the whole command line and runner. [`self-hosting.md`](self-hosting.md) maps every C++ case to its prk equivalent.
+`tests/js/self/process_reporting_test.js` (`self.process_reporting`) checks the failure text of `prk.expectExitCode`:
+exit code, stdout then stderr, empty and long output, a timeout, and usage mistakes.

@@ -20,6 +20,24 @@ prk.addTest('self.compile_js.c_program_builds_and_runs', () => {
     prk.expectTrue(run.stdout.startsWith('hello from C'));
 });
 
+prk.addTest('self.compile_js.defines_reach_the_compiler', () => {
+    const result = compileOrSkip({sources: samples + '/define_value.c', output: './prk_js_define',
+                                  defines: ['PRK_TEST_VALUE=37'], werror: true});
+    prk.expectExitCode(result, 0);
+    const run = prk.runProcess({program: result.output});
+    prk.expectExitCode(run, 0);
+    prk.expectTrue(run.stdout.includes('define value = 37'));
+});
+
+prk.addTest('self.compile_js.cpp_program_builds_and_runs', () => {
+    const result = compileOrSkip({sources: samples + '/hello.cpp', output: './prk_js_hello_cpp',
+                                  language: 'c++', std: 'c++17'});
+    prk.expectExitCode(result, 0);
+    const run = prk.runProcess({program: result.output});
+    prk.expectExitCode(run, 3);
+    prk.expectTrue(run.stdout.includes('hello from C++'));
+});
+
 prk.addTest('self.compile_js.errors_are_parsed', () => {
     const result = compileOrSkip({sources: samples + '/broken.c', output: './prk_js_broken'});
     prk.expectFalse(result.ok);

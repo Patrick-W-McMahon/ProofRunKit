@@ -67,7 +67,8 @@ void prk_start_lua_deadline(PrkLuaScript* script, uint64_t timeout_ms);
  * @brief lua_CFunction that opens the safe standard libraries and removes ambient access.
  *
  * Opens base, coroutine, table, string, math, and utf8; removes dofile, loadfile, and
- * string.dump; replaces print (host output) and load (text chunks only). Run it with lua_pcall.
+ * string.dump; replaces print (host output), load (text chunks only), and setmetatable (no __gc). Run it with
+ * lua_pcall.
  * @return 0 (no results).
  */
 int prk_open_lua_sandbox_libraries(lua_State* state);

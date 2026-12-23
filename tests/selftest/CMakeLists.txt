@@ -36,6 +36,24 @@ target_link_libraries(prk_spawn_child PRIVATE prk_process)
 prk_apply_project_warnings(prk_spawn_child)
 add_dependencies(proofrunkit_selftest prk_spawn_child)
 
+# Independent Windows deadline check: the real child remains suspended when its clock budget expires.
+if(WIN32)
+    add_executable(prk_windows_deadline_test prk_windows_deadline_test.c)
+    target_link_libraries(prk_windows_deadline_test PRIVATE prk_process)
+    prk_apply_project_warnings(prk_windows_deadline_test)
+    add_dependencies(proofrunkit_selftest prk_windows_deadline_test)
+    add_test(NAME prk_windows_deadline_test
+        COMMAND $<TARGET_FILE:prk_windows_deadline_test> $<TARGET_FILE:prk_spawn_child>)
+    set_tests_properties(prk_windows_deadline_test PROPERTIES TIMEOUT 90)
+endif()
+
+# Allocation-failure test of the test plan (#143): includes prk_test_plan.c with a failing realloc, so it links prk_core
+# only. Run by `prk test` as cpp.test_plan_oom.
+add_executable(prk_test_plan_oom_test prk_test_plan_oom_test.c)
+target_link_libraries(prk_test_plan_oom_test PRIVATE prk_core)
+prk_apply_project_warnings(prk_test_plan_oom_test)
+add_dependencies(proofrunkit_selftest prk_test_plan_oom_test)
+
 # A standalone C99 / C++ consumer of the single-header native protocol (#102).
 add_executable(prk_native_sample ../native/sample.c)
 target_include_directories(prk_native_sample PRIVATE "${PROJECT_SOURCE_DIR}/include")
@@ -79,8 +97,8 @@ set_tests_properties(prk_test_suite PROPERTIES TIMEOUT 1800)
 # A repository build must run the native fallback (#74). Keep it optional for installed prk,
 # but reject a missing binary here, including if it disappears after CTest checks REQUIRED_FILES.
 set_tests_properties(prk_test_suite PROPERTIES
-    REQUIRED_FILES "$<TARGET_FILE:proofrunkit_selftest>"
-    FAIL_REGULAR_EXPRESSION [=[cpp[.]selftest [.][.][.] \[ SKIP \]]=])
+    REQUIRED_FILES "$<TARGET_FILE:proofrunkit_selftest>;$<TARGET_FILE:prk_test_plan_oom_test>"
+    FAIL_REGULAR_EXPRESSION [=[cpp[.](selftest|test_plan_oom) [.][.][.] \[ SKIP \]]=])
 
 # No network in CTest (#75): `prk -version` would otherwise look up the latest GitHub release.
 get_property(_prk_all_tests DIRECTORY PROPERTY TESTS)

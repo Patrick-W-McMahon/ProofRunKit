@@ -46,9 +46,9 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 
 ## What is left
 
-1. The 29 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
+1. The 33 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
    remainder needs fakes (timeouts, failed starts, custom memory/instruction limits).
-2. The 50 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
+2. The 52 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
 3. A new public function gets a prk script in `prk.tests.json` when scripts or the command line can reach it, and a
    C++ case only for the internals (CODE_STANDARDS.md).
 
@@ -57,10 +57,10 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 | Status | Cases | Where it runs now |
 | --- | ---: | --- |
 | Self-hosted | 89 | A prk script, or a `prk.tests.json` entry, checks the same behaviour. The C++ case was removed from `proofrunkit_selftest` (#96); the row below records what replaced it. |
-| Partly | 29 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
-| Internal only | 50 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
-| **In `proofrunkit_selftest` now** | **79** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
-| **Mapped in total** | **168** | Every case the C++ self-test had before #96, plus the 7 `junit.*` cases added with #130. |
+| Partly | 33 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
+| Internal only | 52 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
+| **In `proofrunkit_selftest` now** | **85** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
+| **Mapped in total** | **174** | Every case the C++ self-test had before #96, plus the cases added since (such as `junit.*`, #130). |
 
 ## Case by case
 
@@ -70,9 +70,9 @@ the behaviour now.
 | C++ self-test case | Status | Self-hosted equivalent or reason |
 | --- | --- | --- |
 | `core.registry.new_registry_is_empty` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
-| `core.registry.registers_in_order_and_copies_names` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
-| `core.registry.rejects_duplicate_names` | Self-hosted | tests/js/self/cli_test.js.in `runner.script_problems_exit_4_or_2` |
-| `core.registry.rejects_invalid_arguments` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
+| `core.registry.registers_in_order_and_copies_names` | Partly | `self.registration` checks from Lua and JavaScript that tests run in registration order and that a computed name is reported as registered. Index lookups and changing the caller's buffer stay native. |
+| `core.registry.rejects_duplicate_names` | Self-hosted | tests/js/self/cli_test.js.in `runner.script_problems_exit_4_or_2`; `self.registration` (caught duplicates in Lua and JavaScript) |
+| `core.registry.rejects_invalid_arguments` | Partly | `self.registration` checks from Lua and JavaScript that an empty or missing name and a missing or non-function body are rejected, never run, and do not reserve the name. NULL registry and test-case pointers stay native. |
 | `core.registry.grows_past_initial_capacity` | Partly | `self.registry_runner` registers 100 cases and verifies list and execution order. The native test still calls the C API directly. |
 | `core.registry.destroy_accepts_null` | Internal only | C API of the registry (NULL arguments, capacity growth); scripts only see a working registry. |
 | `core.runner.runs_in_order_and_counts_outcomes` | Self-hosted | tests/js/self/cli_test.js.in `runner.runs_in_order_and_counts_outcomes`; tests/lua/self/reports_test.lua |
@@ -173,9 +173,10 @@ the behaviour now.
 | `process.reads_environment_variable` | Internal only | C helper of the spawn layer. |
 | `script_process.caps_timeout_to_the_test` | Internal only | Needs a fake runner to observe the request. |
 | `script_process.lua_passes_request` | Self-hosted | tests/lua/self/process_options_test.lua (env, inherit_env, cwd, stdin, timeout, output limit reach the spawn layer) |
-| `script_process.lua_failures_are_clear` | Internal only | Needs a fake runner to observe the request. |
+| `script_process.lua_failures_are_clear` | Partly | `self.process_reporting` checks the exit-code failure text with its location, an unknown option, a missing program option, and a result that is not from a process; tests/lua/self/process_test.lua checks a missing program. A host without a process runner stays native. |
 | `script_process.js_passes_request` | Self-hosted | tests/js/self/process_options_test.js |
 | `script_process.js_timeout_is_capped_by_test` | Internal only | Needs a fake runner to observe the request. |
+| `script_process.failures_show_tool_output` | Partly | `self.process_reporting` checks from Lua and JavaScript, with the real `prk_spawn_child`, that a failed `expect_exit_code` shows stdout then stderr, leaves out empty streams, cuts each to 2000 characters, and names a timeout. The text as received by a reporter callback stays native. |
 | `script_process.scripts_spawn_real_processes` | Self-hosted | tests/lua/self/process_test.lua, tests/js/process_test.js, tests/js/self/cli_test.js.in |
 | `c_driver.parses_gcc_diagnostics` | Partly | compile_test (real warnings and errors from the compiler on PATH); other formats are fake-runner only. |
 | `c_driver.parses_msvc_diagnostics` | Partly | compile_test (real warnings and errors from the compiler on PATH); other formats are fake-runner only. |
@@ -194,6 +195,8 @@ the behaviour now.
 | `c_driver.parses_msvc_discovery_output` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.discovers_msvc_through_runner` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.msvc_falls_back_to_discovery` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
+| `c_driver.explicit_architecture_ignores_path` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
+| `c_driver.explicit_architecture_reports_failed_discovery` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.missing_msvc_is_a_result` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.lua_compile_library_options` | Self-hosted | tests/lua/self/compile_test.lua.in, tests/js/compile_test.js.in |
 | `c_driver.discovers_real_msvc` | Partly | compile_test on Windows without a Developer Prompt uses discovery; the direct check is C++ only. |
@@ -204,6 +207,8 @@ the behaviour now.
 | `asm_driver.parses_assembler_diagnostics` | Partly | tests/lua/self/assemble_test.lua.in, tests/js/assemble_test.js.in (real GAS / MASM / NASM output) |
 | `asm_driver.assembles_through_runner` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `asm_driver.masm_falls_back_to_discovery` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
+| `asm_driver.masm_tries_path_without_an_architecture` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
+| `asm_driver.explicit_architecture_ignores_path` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `asm_driver.lua_and_js_assemble` | Partly | tests/lua/self/assemble_test.lua.in, tests/js/assemble_test.js.in (real GAS / MASM / NASM output) |
 | `asm_driver.assembles_links_and_runs` | Partly | `js.assemble_link` assembles, links and runs real MASM fixtures for Windows x64 and x86; the native test still covers its other toolchain path. |
 | `update.hashes_sha256_vectors` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
@@ -233,6 +238,7 @@ the behaviour now.
 | `junit.reads_both_roots_and_nested_suites` | Partly | prk.tests.json `junit.googletest` (`<testsuites>` root, two suites), `junit.ctest` (`<testsuite>` root), and `junit.catch2` / `junit.pytest` read real-shaped reports. Nested suites and name formatting edge cases stay native. |
 | `junit.maps_failure_error_and_skipped` | Partly | `junit.failure_contract` checks failure, error, and skipped outcomes and messages in the nested run's combined JSON report; `status="notrun"` / `result="suppressed"` is covered by `junit.googletest`. Combinations (several failures, failure plus skip) stay native. |
 | `junit.decodes_entities_cdata_and_comments` | Partly | The GoogleTest, Catch2, and pytest fixtures use entities, numeric references, CDATA, comments, and the XML declaration; the byte-order mark, DOCTYPE, and non-ASCII references stay native. |
+| `junit.normalizes_crlf_and_cr_line_ends` | Internal only | Direct parser check of CRLF, lone CR, and `&#13;`; no prk script checks line-end handling. |
 | `junit.rejects_malformed_xml` | Partly | `junit.failure_contract` checks a malformed report (line and reason) and an empty report end to end; the full list of malformed inputs stays native. |
 | `junit.converts_seconds_to_milliseconds` | Internal only | Pure helper; real times only show up as entry timings. |
 | `junit.requires_report_file_with_junit` | Partly | `junit.config_needs_report_file` and `junit.config_rejects_stray_report_file` check both config errors (exit 4); the other invalid values stay native. |

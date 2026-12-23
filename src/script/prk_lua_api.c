@@ -596,6 +596,9 @@ static void prk_create_lua_error_type(lua_State* state, const char* type_name) {
     lua_setfield(state, -2, "__tostring");
     lua_pushstring(state, type_name);
     lua_setfield(state, -2, "__name");
+    /* getmetatable() returns the name, so a script cannot add __gc to the table that C sets on every error (#143). */
+    lua_pushstring(state, type_name);
+    lua_setfield(state, -2, "__metatable");
     lua_pop(state, 1);
 }
 

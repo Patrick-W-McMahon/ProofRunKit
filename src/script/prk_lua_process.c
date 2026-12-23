@@ -160,6 +160,8 @@ void prk_push_lua_process_result(lua_State* state, const PrkProcessResult* resul
     lua_setfield(state, -2, "stderr_truncated");
     lua_pushinteger(state, (lua_Integer)result->elapsed_ms);
     lua_setfield(state, -2, "elapsed_ms");
+    lua_pushinteger(state, (lua_Integer)result->suspended_startup_ms);
+    lua_setfield(state, -2, "suspended_startup_ms");
     if (result->outcome == PRK_PROCESS_FAILED_TO_START) {
         lua_pushstring(state, result->error_message);
         lua_setfield(state, -2, "error");

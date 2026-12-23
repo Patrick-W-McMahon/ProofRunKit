@@ -5,7 +5,8 @@
  *
  * Must not open io, os, package, or debug, and must not expose dofile, loadfile, or string.dump:
  * those give a test script ambient file, process, or native-code access, or let it remove the
- * instruction hook. The excluded libraries are not even compiled (cmake/ProofRunKitLua.cmake).
+ * instruction hook. Must not let a script install a __gc finalizer: Lua runs finalizers with hooks off (#143).
+ * The excluded libraries are not even compiled (cmake/ProofRunKitLua.cmake).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -113,6 +114,32 @@ static int prk_load_text_chunk_only(lua_State* state) {
     return lua_gettop(state);
 }
 
+/**
+ * @brief setmetatable(table, metatable) replacement: the base-library function, but a metatable with __gc is an error.
+ *
+ * Lua turns hooks off while a finalizer runs, so __gc code would escape the instruction budget and the timeout and
+ * could hang a collection or lua_close (#143). Lua marks an object for finalization when its metatable is set, and only
+ * if the metatable's own (raw) __gc field is not nil, so this check matches that rule: an inherited __gc, or one added
+ * later, never runs. C code sets metatables directly, so ProofRunKit's own userdata keep their finalizers.
+ */
+static int prk_set_metatable_without_finalizer(lua_State* state) {
+    const int type = lua_type(state, 2);
+    luaL_checktype(state, 1, LUA_TTABLE);
+    luaL_argexpected(state, type == LUA_TNIL || type == LUA_TTABLE, 2, "nil or table");
+    if (luaL_getmetafield(state, 1, "__metatable") != LUA_TNIL) {
+        return luaL_error(state, "cannot change a protected metatable");
+    }
+    if (type == LUA_TTABLE) {
+        lua_pushliteral(state, "__gc");
+        if (lua_rawget(state, 2) != LUA_TNIL) {
+            return luaL_error(state, "setmetatable: __gc is not available in test scripts");
+        }
+    }
+    lua_settop(state, 2);
+    lua_setmetatable(state, 1);
+    return 1;
+}
+
 /** @brief Opens one standard library under @p name and drops it from the stack. */
 static void prk_open_lua_library(lua_State* state, const char* name, lua_CFunction open_library) {
     luaL_requiref(state, name, open_library, 1);
@@ -136,6 +163,8 @@ int prk_open_lua_sandbox_libraries(lua_State* state) {
     lua_getglobal(state, "load");
     lua_pushcclosure(state, &prk_load_text_chunk_only, 1);
     lua_setglobal(state, "load");
+    lua_pushcfunction(state, &prk_set_metatable_without_finalizer);
+    lua_setglobal(state, "setmetatable");
 
     lua_getglobal(state, LUA_STRLIBNAME);
     lua_pushnil(state);

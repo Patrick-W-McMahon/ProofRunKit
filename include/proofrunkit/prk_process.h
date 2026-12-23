@@ -76,6 +76,8 @@ typedef struct PrkProcessResult {
     int is_standard_error_truncated;                /**< 1 when stderr exceeded the output limit. */
     uint64_t elapsed_ms;                            /**< Wall-clock time from start to exit or kill. */
     char error_message[PRK_PROCESS_ERROR_CAPACITY]; /**< Why the start failed (FAILED_TO_START), else "". */
+    uint64_t suspended_startup_ms; /**< Windows-only time before deciding whether to resume the suspended child;
+                                      zero on other runners. Included in elapsed_ms. */
 } PrkProcessResult;
 
 /**

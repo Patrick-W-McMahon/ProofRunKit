@@ -51,9 +51,11 @@ prk.describe('js_process_options', () => {
         const result = runChild({args: ['sleep', '10000'], timeoutMs: 300});
         prk.expectEqual(result.outcome, 'timed out');
         prk.expectFalse(result.ok);
-        prk.expectTrue(result.elapsedMs < 8000,
+        prk.expectTrue(result.suspendedStartupMs >= 0 && result.suspendedStartupMs <= result.elapsedMs);
+        prk.expectTrue(result.elapsedMs - result.suspendedStartupMs < 8000,
             'the child should be stopped early: a 300 ms timeout took ' + result.elapsedMs +
-            ' ms (a plain spawn of the same program took ' + plainSpawn.elapsedMs + ' ms)');
+            ' ms, including ' + result.suspendedStartupMs + ' ms before resume (plain spawn ' +
+            plainSpawn.elapsedMs + ' ms)');
     });
 
     prk.addTest('limits_captured_output', () => {

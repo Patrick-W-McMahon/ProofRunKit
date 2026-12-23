@@ -223,6 +223,7 @@ JSValue prk_make_js_process_result(JSContext* context, const PrkProcessResult* r
     JS_SetPropertyStr(context, object, "stdoutTruncated", JS_NewBool(context, result->is_standard_output_truncated));
     JS_SetPropertyStr(context, object, "stderrTruncated", JS_NewBool(context, result->is_standard_error_truncated));
     JS_SetPropertyStr(context, object, "elapsedMs", JS_NewInt64(context, (int64_t)result->elapsed_ms));
+    JS_SetPropertyStr(context, object, "suspendedStartupMs", JS_NewInt64(context, (int64_t)result->suspended_startup_ms));
     if (result->outcome == PRK_PROCESS_FAILED_TO_START) {
         JS_SetPropertyStr(context, object, "error", JS_NewString(context, result->error_message));
     }

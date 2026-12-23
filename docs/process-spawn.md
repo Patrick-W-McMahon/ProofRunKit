@@ -27,7 +27,7 @@ if (runner.spawn_process(runner.runner_state, &request, &result) == PRK_STATUS_O
 | Environment | `is_environment_inherited = 1` starts from the caller's environment and applies `environment` (`"NAME=VALUE"`) on top; the same name replaces (case-insensitively on Windows). `0` passes only `environment`. |
 | Working directory | `working_directory`, or the caller's when NULL or empty. A missing directory is a start failure. |
 | Standard input | `standard_input` bytes are written, then stdin is closed; with none the child sees end of file at once. |
-| Timeout | Always on: `timeout_ms`, or 60 s when 0, at most 24 h. At the deadline the process **and its descendants** are killed (Windows: a kill-on-close job object; POSIX: SIGKILL to its process group) and the outcome is `PRK_PROCESS_TIMED_OUT`. |
+| Timeout | Always on: `timeout_ms`, or 60 s when 0, at most 24 h. At the deadline the process **and its descendants** are killed (Windows: a kill-on-close job object; POSIX: SIGKILL to its process group) and the outcome is `PRK_PROCESS_TIMED_OUT`. On Windows, synchronous process creation can itself outlast the deadline; an expired suspended child is terminated without running user code, and elapsed time still includes creation and cleanup. The separately reported `suspended_startup_ms` (`suspendedStartupMs` in JavaScript) measures only the Windows interval during which the child cannot execute. It is zero on other runners; subtracting it from total elapsed time measures the remaining runtime and cleanup, not a change to the deadline. Rebuild C/C++ consumers against the updated result structure. |
 | Output | stdout and stderr are captured separately and concurrently (no pipe deadlock). Each keeps at most `output_limit_bytes` (16 MiB by default); the rest is drained, dropped, and flagged `is_standard_*_truncated`. Buffers are NUL-terminated and may contain NUL bytes. |
 | Outcome | `PRK_PROCESS_EXITED` (with `exit_code`; Windows codes are 32-bit, e.g. `0xC0000005` reads as a negative `int`), `PRK_PROCESS_TIMED_OUT`, `PRK_PROCESS_FAILED_TO_START` (with `error_message`, e.g. `executable not found: gcc`), or `PRK_PROCESS_SIGNALED` (POSIX). |
 | Errors | `PRK_STATUS_INVALID_ARGUMENT` for a malformed request, `PRK_STATUS_OUT_OF_MEMORY`; a missing program or a timeout is **not** an error status but a result, so callers always report it. |
@@ -56,4 +56,4 @@ hardening beyond kill-on-close (memory or CPU limits, UI restrictions) can be ad
 bounded output as pure functions. Real spawns of `prk_spawn_child` (a small test program built next to the self-test,
 never installed) are checked by the `prk.tests.json` entries `self.process_options` and `js.process_options`: success,
 a non-zero exit with both streams, environment and working directory, stdin, a timeout, a missing program, and the
-output limit.
+output limit. `self.process_reporting` checks what a failed `expect_exit_code` / `expectExitCode` shows from such a run.

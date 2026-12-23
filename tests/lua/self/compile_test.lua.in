@@ -21,6 +21,15 @@ prk.add_test("self.compile.c_program_builds_and_runs", function()
     prk.expect_match(run.stdout, "^hello from C\r?\n$")
 end)
 
+prk.add_test("self.compile.defines_reach_the_compiler", function()
+    local result = compile_or_skip{sources = samples .. "/define_value.c", output = "./prk_lua_define",
+                                   defines = {"PRK_TEST_VALUE=37"}, werror = true}
+    prk.expect_exit_code(result, 0)
+    local run = prk.run_process{program = result.output}
+    prk.expect_exit_code(run, 0)
+    prk.expect_contains(run.stdout, "define value = 37")
+end)
+
 prk.add_test("self.compile.cpp_program_builds_and_runs", function()
     local result = compile_or_skip{sources = samples .. "/hello.cpp", output = "./prk_lua_hello_cpp",
                                    language = "c++", std = "c++17"}

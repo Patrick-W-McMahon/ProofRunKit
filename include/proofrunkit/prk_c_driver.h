@@ -71,6 +71,8 @@ typedef struct PrkCompileRequest {
     int is_warnings_as_errors;        /**< 1 adds -Werror / /WX. Warnings are always enabled (-Wall -Wextra / /W4). */
     const char* working_directory;    /**< Directory the compiler runs in; NULL inherits. */
     uint64_t timeout_ms;              /**< Compiler timeout; 0 selects the spawn layer's default. */
+    const char* const* link_flags;    /**< Link step only, before the libraries (MSVC: after /link); else ignored. */
+    size_t link_flag_count;           /**< Entries in @p link_flags. */
 } PrkCompileRequest;
 
 /** @brief Severity of one diagnostic. */

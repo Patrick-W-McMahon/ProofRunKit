@@ -1,0 +1,84 @@
+// Self-hosted: linker options for prk.compile, together with libraries. linkFlags is the separate option; options after
+// /link in flags are the older way and must keep working. JavaScript twin of
+// tests/lua/self/compile_link_flags_test.lua.in. Skips when no compiler is found.
+
+prk.describe('compile_link_flags_js', () => {
+    const samples = '${c_driver_samples}';
+    const osName = '${os}';
+    let foundCompiler = null;
+
+    // Builds the static library once; the compiler that did it is used for every link.
+    function findCompilerWithLibrary() {
+        if (foundCompiler === null) {
+            const probe = prk.compile({sources: samples + '/hello.c', output: './link_js_probe'});
+            if (probe.outcome === 'failed to start') {
+                prk.skipTest(String(probe.error));
+            }
+            const compiler = probe.compiler;
+            const isMsvc = compiler === 'msvc';
+            const object = prk.compile({
+                compiler, kind: 'object', sources: samples + '/mathlib.c',
+                output: isMsvc ? './link_js_math.obj' : './link_js_math.o',
+            });
+            prk.expectExitCode(object, 0);
+            prk.expectExitCode(prk.compile({
+                compiler, kind: 'static_library', sources: object.output,
+                output: isMsvc ? './link_js_math.lib' : './liblink_js_math.a',
+            }), 0);
+            foundCompiler = compiler;
+        }
+        return foundCompiler;
+    }
+
+    function mapOption(compiler, mapFile) {
+        if (compiler === 'clang' && osName === 'windows') {
+            prk.skipTest('the map-file option depends on which linker clang uses on Windows');
+        }
+        if (compiler === 'msvc') return '/MAP:' + mapFile;
+        return (osName === 'macos' ? '-Wl,-map,' : '-Wl,-Map,') + mapFile;
+    }
+
+    function expectLinkedProgramWithMap(compiler, name, options) {
+        const program = prk.compile({
+            compiler, sources: samples + '/uses_mathlib.c', output: './' + name, includes: samples,
+            libraryDirs: '.', libraries: 'link_js_math', ...options,
+        });
+        prk.expectExitCode(program, 0);
+        if (compiler === 'msvc') {
+            const count = program.command.split(' ').filter((part) => part === '/link' || part === '-link').length;
+            prk.expectEqual(count, 1, 'cl needs exactly one /link: ' + program.command);
+        }
+        const run = prk.runProcess({program: program.output});
+        prk.expectExitCode(run, 0);
+        prk.expectContains(run.stdout, '2 + 3 = 5');
+        prk.expectFileContains(name + '.map', 'add_numbers');
+    }
+
+    prk.addTest('link_flags_work_with_libraries', () => {
+        const compiler = findCompilerWithLibrary();
+        expectLinkedProgramWithMap(compiler, 'link_js_new', {linkFlags: [mapOption(compiler, 'link_js_new.map')]});
+    });
+
+    prk.addTest('linker_options_in_flags_work_with_libraries', () => {
+        const compiler = findCompilerWithLibrary();
+        const option = mapOption(compiler, 'link_js_old.map');
+        const flags = compiler === 'msvc' ? ['/link', option] : [option];
+        expectLinkedProgramWithMap(compiler, 'link_js_old', {flags});
+    });
+
+    prk.addTest('link_flags_are_ignored_without_a_link', () => {
+        const object = prk.compile({
+            compiler: findCompilerWithLibrary(), kind: 'object', sources: samples + '/mathlib.c',
+            output: './link_js_only_object.o', linkFlags: '--prk-unknown-linker-option',
+        });
+        prk.expectExitCode(object, 0);
+        prk.expectFalse(object.command.includes('prk-unknown'));
+    });
+
+    prk.addTest('link_flags_must_be_strings', () => {
+        prk.expectError(() => prk.compile({sources: 'a.c', output: 'a', linkFlags: 5}),
+                        'linkFlags must be a string or an array of strings');
+        prk.expectError(() => prk.compile({sources: 'a.c', output: 'a', linkFlags: ['-s', 5]}),
+                        'linkFlags[1] must be a string');
+    });
+});

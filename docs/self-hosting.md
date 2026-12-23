@@ -46,7 +46,7 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 
 ## What is left
 
-1. The 33 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
+1. The 34 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
    remainder needs fakes (timeouts, failed starts, custom memory/instruction limits).
 2. The 52 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
 3. A new public function gets a prk script in `prk.tests.json` when scripts or the command line can reach it, and a
@@ -57,10 +57,10 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 | Status | Cases | Where it runs now |
 | --- | ---: | --- |
 | Self-hosted | 89 | A prk script, or a `prk.tests.json` entry, checks the same behaviour. The C++ case was removed from `proofrunkit_selftest` (#96); the row below records what replaced it. |
-| Partly | 33 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
+| Partly | 34 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
 | Internal only | 52 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
-| **In `proofrunkit_selftest` now** | **85** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
-| **Mapped in total** | **174** | Every case the C++ self-test had before #96, plus the cases added since (such as `junit.*`, #130). |
+| **In `proofrunkit_selftest` now** | **86** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
+| **Mapped in total** | **175** | Every case the C++ self-test had before #96, plus the cases added since (such as `junit.*`, #130). |
 
 ## Case by case
 
@@ -191,6 +191,7 @@ the behaviour now.
 | `c_driver.compiles_real_program` | Self-hosted | tests/lua/self/compile_test.lua.in, tests/js/compile_test.js.in |
 | `c_driver.builds_object_and_library_arguments` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.builds_link_arguments` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
+| `c_driver.builds_separate_link_flags` | Partly | `self.compile_link_flags` links with `link_flags` and libraries together, also with the linker options in `flags`; on MSVC it checks for one `/link`. The exact command lines for every compiler stay native. |
 | `c_driver.names_output_kinds_and_paths` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.parses_msvc_discovery_output` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |
 | `c_driver.discovers_msvc_through_runner` | Internal only | Command lines, parsers, and the MSVC fallback through a fake runner. |

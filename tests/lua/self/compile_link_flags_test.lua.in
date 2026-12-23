@@ -1,0 +1,78 @@
+-- Self-hosted: linker options for prk.compile, together with libraries. link_flags is the separate option; options
+-- after /link in flags are the older way and must keep working. JavaScript twin:
+-- tests/js/self/compile_link_flags_test.js.in. Exact command lines are in the C++ case
+-- c_driver.builds_separate_link_flags. Skips when no compiler is found.
+
+local samples = "${c_driver_samples}"
+local os_name = "${os}"
+local found_compiler
+
+-- Builds the static library once; the compiler that did it is used for every link.
+local function find_compiler_with_library()
+    if found_compiler == nil then
+        local probe = prk.compile{sources = samples .. "/hello.c", output = "./link_lua_probe"}
+        if probe.outcome == "failed to start" then
+            prk.skip_test(tostring(probe.error))
+        end
+        local is_msvc = probe.compiler == "msvc"
+        local object = prk.compile{compiler = probe.compiler, kind = "object", sources = samples .. "/mathlib.c",
+                                   output = is_msvc and "./link_lua_math.obj" or "./link_lua_math.o"}
+        prk.expect_exit_code(object, 0)
+        prk.expect_exit_code(prk.compile{compiler = probe.compiler, kind = "static_library", sources = object.output,
+                                         output = is_msvc and "./link_lua_math.lib" or "./liblink_lua_math.a"}, 0)
+        found_compiler = probe.compiler
+    end
+    return found_compiler
+end
+
+local function map_option(compiler, map_file)
+    if compiler == "clang" and os_name == "windows" then
+        prk.skip_test("the map-file option depends on which linker clang uses on Windows")
+    end
+    if compiler == "msvc" then return "/MAP:" .. map_file end
+    return (os_name == "macos" and "-Wl,-map," or "-Wl,-Map,") .. map_file
+end
+
+local function expect_linked_program_with_map(compiler, name, flags, link_flags)
+    local program = prk.compile{compiler = compiler, sources = samples .. "/uses_mathlib.c", output = "./" .. name,
+                                includes = samples, library_dirs = ".", libraries = "link_lua_math",
+                                flags = flags, link_flags = link_flags}
+    prk.expect_exit_code(program, 0)
+    if compiler == "msvc" then
+        local _, count = (program.command .. " "):gsub(" [/-]link ", " ")
+        prk.expect_equal(count, 1, "cl needs exactly one /link: " .. program.command)
+    end
+    local run = prk.run_process{program = program.output}
+    prk.expect_exit_code(run, 0)
+    prk.expect_contains(run.stdout, "2 + 3 = 5")
+    prk.expect_file_contains(name .. ".map", "add_numbers")
+end
+
+prk.describe("compile_link_flags_lua", function()
+    prk.add_test("link_flags_work_with_libraries", function()
+        local compiler = find_compiler_with_library()
+        expect_linked_program_with_map(compiler, "link_lua_new", nil, {map_option(compiler, "link_lua_new.map")})
+    end)
+
+    prk.add_test("linker_options_in_flags_work_with_libraries", function()
+        local compiler = find_compiler_with_library()
+        local option = map_option(compiler, "link_lua_old.map")
+        local flags = compiler == "msvc" and {"/link", option} or {option}
+        expect_linked_program_with_map(compiler, "link_lua_old", flags, nil)
+    end)
+
+    prk.add_test("link_flags_are_ignored_without_a_link", function()
+        local compiler = find_compiler_with_library()
+        local object = prk.compile{compiler = compiler, kind = "object", sources = samples .. "/mathlib.c",
+                                   output = "./link_lua_only_object.o", link_flags = "--prk-unknown-linker-option"}
+        prk.expect_exit_code(object, 0)
+        prk.expect_nil(object.command:find("prk-unknown", 1, true))
+    end)
+
+    prk.add_test("link_flags_must_be_strings", function()
+        prk.expect_error(function() prk.compile{sources = "a.c", output = "a", link_flags = 5} end,
+                         "link_flags must be a string or a sequence of strings")
+        prk.expect_error(function() prk.compile{sources = "a.c", output = "a", link_flags = {"-s", 5}} end,
+                         "link_flags%[2%] must be a string")
+    end)
+end)

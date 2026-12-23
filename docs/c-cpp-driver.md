@@ -45,6 +45,7 @@ prk.addTest('hello.printsGreeting', () => {
 | `output` | Required. File to produce; for executables on Windows `.exe` is added when the file name has no extension. |
 | `kind` | `"executable"` (default), `"object"` (compile one source only: `-c` / `/c`), `"static_library"` (archive object files with `ar rcs` / `lib /OUT:`), or `"shared_library"` (`-shared` (+`-fPIC` off Windows) / `/LD`). |
 | `libraries`, `library_dirs` / `libraryDirs` | Libraries to link: `"m"` becomes `-lm` or `m.lib`; a name with a `.` (`"libfoo.a"`, `"foo.lib"`) is passed as a file. Folders become `-L` or `/link /LIBPATH:`. |
+| `link_flags` / `linkFlags` | Linker options, e.g. `"-Wl,-Map,app.map"` or `"/MAP:app.map"`. Passed unchanged before the libraries; for MSVC they come after `/link`, which ProofRunKit adds. Like `libraries`, ignored for `"object"` and `"static_library"`. |
 | `archiver` | Archiver override for static libraries, e.g. `"x86_64-w64-mingw32-ar"`; needs a `compiler` family. |
 | `msvc_arch` / `msvcArch` | vcvarsall architecture for MSVC discovery: `x64`, `x86`, `arm64`, or a cross pair such as `x64_x86`. Default: the architecture of this ProofRunKit build. When set, `cl` on PATH is not used: discovery always runs for that architecture (#132). |
 | `language` | `"c"` (default) or `"c++"`; picks `g++` / `clang++` and adds `/EHsc` for `cl`. |
@@ -93,12 +94,15 @@ Object files can also be linked directly by listing them in `sources`.
 
 | Family | Command |
 | --- | --- |
-| gcc / clang | `gcc -fdiagnostics-color=never -Wall -Wextra [-Werror] [-std=S] -I... -D... sources -o OUT flags...` (`g++` / `clang++` for C++) |
-| MSVC | `cl /nologo /W4 [/WX] [/EHsc] [/std:S] /I... /D... sources /FeOUT flags...` |
+| gcc / clang | `gcc -fdiagnostics-color=never -Wall -Wextra [-Werror] [-std=S] -I... -D... sources -o OUT [link_flags...] [-L... -l...] flags...` (`g++` / `clang++` for C++) |
+| MSVC | `cl /nologo /W4 [/WX] [/EHsc] [/std:S] /I... /D... sources /FeOUT flags... [/link link_flags... /LIBPATH:... name.lib...]` |
 
 Object files add `-c` / `/c` and write with `-o` / `/Fo`; shared libraries add `-shared` (and `-fPIC` off Windows) /
 `/LD`; libraries follow the sources (`-L... -l...`) or come after `/link` (`/LIBPATH:... name.lib`). Static libraries
 run the archiver instead of the compiler: `ar rcs OUT objects...` or `lib /nologo /OUT:OUT objects...`.
+
+MSVC gets at most one `/link`. If `flags` already contains `/link` (or `-link`), it is kept where it is, `link_flags` and the
+libraries follow the rest of `flags`, and any further `/link` is dropped.
 
 AUTO tries, in order, Windows: MSVC (PATH, then discovery), `clang`, `gcc`; elsewhere: `gcc`, `clang`. It moves on
 only when a compiler fails to start; a compiler that runs and reports errors is the answer.
@@ -159,3 +163,9 @@ parse correctly because the location is read backward from the severity token.
   [`tests/drivers/c`](../tests/drivers/c), run the programs, and check warnings, `werror`, parsed errors, separate
   compile and link, a static library linked through `libraries` / `library_dirs`, and a shared library. Every test
   skips when no compiler is found.
+- The entry `self.compile_workflow` builds and runs the small C and C++ project in
+  [`tests/drivers/c/tally`](../tests/drivers/c/tally) from Lua and JavaScript: two C sources in one call, two include
+  folders, `defines`, compiler and linker `flags`, a C object linked into a C++ program, program arguments with exact
+  output and exit codes, and a failed link. JavaScript also links a static library.
+- The entry `self.compile_link_flags` links a static library and passes linker options, through `link_flags` and through
+  `flags`, from Lua and JavaScript.

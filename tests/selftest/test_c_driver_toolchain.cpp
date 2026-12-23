@@ -177,6 +177,53 @@ void test_builds_link_arguments(PrkTestContext* context, void*) {
     PRK_EXPECT(build_arguments(request, PRK_COMPILER_GCC, "libplugin.so") == expected);
 }
 
+void test_builds_separate_link_flags(PrkTestContext* context, void*) {
+    const char* const sources[] = {"main.c"};
+    const char* const libraries[] = {"m"};
+    const char* const directories[] = {"lib"};
+    const char* const flags[] = {"/O2", "/link", "/DEBUG", "-link"};
+    const char* const link_flags[] = {"/MAP:app.map", "/link"};
+    PrkCompileRequest request{};
+    request.sources = sources;
+    request.source_count = 1;
+    request.extra_flags = flags;
+    request.extra_flag_count = 1;
+    request.link_flags = link_flags;
+    request.link_flag_count = 1;
+    PRK_EXPECT(build_arguments(request, PRK_COMPILER_MSVC, "app.exe") ==
+               std::vector<std::string>({"/nologo", "/W4", "main.c", "/Feapp.exe", "/O2", "/link", "/MAP:app.map"}));
+    request.libraries = libraries;
+    request.library_count = 1;
+    request.library_directories = directories;
+    request.library_directory_count = 1;
+    PRK_EXPECT(build_arguments(request, PRK_COMPILER_MSVC, "app.exe") ==
+               std::vector<std::string>({"/nologo", "/W4", "main.c", "/Feapp.exe", "/O2", "/link", "/MAP:app.map",
+                                         "/LIBPATH:lib", "m.lib"}));
+    PRK_EXPECT(build_arguments(request, PRK_COMPILER_GCC, "app") ==
+               std::vector<std::string>({"-fdiagnostics-color=never", "-Wall", "-Wextra", "main.c", "-o", "app",
+                                         "/MAP:app.map", "-Llib", "-lm", "/O2"}));
+    // A /link written in flags (the only way before link_flags) is the one boundary; any other is dropped.
+    request.extra_flag_count = 4;
+    request.link_flag_count = 2;
+    PRK_EXPECT(build_arguments(request, PRK_COMPILER_MSVC, "app.exe") ==
+               std::vector<std::string>({"/nologo", "/W4", "main.c", "/Feapp.exe", "/O2", "/link", "/DEBUG",
+                                         "/MAP:app.map", "/LIBPATH:lib", "m.lib"}));
+    // Nothing is linked here, so link_flags are ignored, as libraries are.
+    request.extra_flag_count = 1;
+    request.kind = PRK_OUTPUT_OBJECT;
+    PRK_EXPECT(build_arguments(request, PRK_COMPILER_MSVC, "main.obj") ==
+               std::vector<std::string>({"/nologo", "/W4", "/c", "main.c", "/Fomain.obj", "/O2"}));
+    request.kind = PRK_OUTPUT_STATIC_LIBRARY;
+    PRK_EXPECT(build_arguments(request, PRK_COMPILER_MSVC, "app.lib") ==
+               std::vector<std::string>({"/nologo", "/OUT:app.lib", "main.c", "/O2"}));
+    FakeMsvcRunner fake;
+    const PrkProcessRunner runner = fake.make_runner();
+    PrkCompileResult result{};
+    request.output_path = "app";
+    request.link_flags = nullptr;
+    PRK_EXPECT(prk_compile_program(&runner, &request, &result) == PRK_STATUS_INVALID_ARGUMENT);
+}
+
 void test_names_output_kinds_and_paths(PrkTestContext* context, void*) {
     PRK_EXPECT(std::strcmp(prk_get_output_kind_name(PRK_OUTPUT_EXECUTABLE), "executable") == 0);
     PRK_EXPECT(std::strcmp(prk_get_output_kind_name(PRK_OUTPUT_OBJECT), "object") == 0);
@@ -393,6 +440,7 @@ PrkStatus register_c_driver_toolchain_tests(PrkRegistry& registry) {
     const PrkTestCase test_cases[] = {
         {"c_driver.builds_object_and_library_arguments", &test_builds_object_and_library_arguments, nullptr},
         {"c_driver.builds_link_arguments", &test_builds_link_arguments, nullptr},
+        {"c_driver.builds_separate_link_flags", &test_builds_separate_link_flags, nullptr},
         {"c_driver.names_output_kinds_and_paths", &test_names_output_kinds_and_paths, nullptr},
         {"c_driver.parses_msvc_discovery_output", &test_parses_msvc_discovery_output, nullptr},
         {"c_driver.discovers_msvc_through_runner", &test_discovers_msvc_through_runner, nullptr},

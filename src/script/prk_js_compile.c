@@ -5,7 +5,8 @@
  *   const result = prk.compile({sources: ['hello.c'], output: 'build/hello', language: 'c', compiler: 'auto',
  *                               kind: 'executable', program: undefined, archiver: undefined, msvcArch: 'x64',
  *                               std: 'c17', includes: ['include'], defines: ['NDEBUG'], flags: ['-O2'],
- *                               libraries: ['m'], libraryDirs: ['lib'], werror: true, timeoutMs: 120000});
+ *                               linkFlags: ['-Wl,-s'], libraries: ['m'], libraryDirs: ['lib'], werror: true,
+ *                               timeoutMs: 120000});
  *
  * The result has every prk.runProcess field (ok, outcome, exitCode, stdout, stderr, elapsedMs, error) plus
  * compiler, program, command, output, kind, msvcDiscovered, errors, warnings, and diagnostics (an array of
@@ -20,19 +21,19 @@
 /** @brief Every C string borrowed for one compile request; released together. */
 typedef struct PrkJsCompileStrings {
     const char* texts[9];     /**< output, language, compiler, program, std, cwd, kind, archiver, msvcArch. */
-    PrkJsStringList lists[6]; /**< sources, includes, defines, flags, libraries, libraryDirs. */
+    PrkJsStringList lists[7]; /**< sources, includes, defines, flags, libraries, libraryDirs, linkFlags. */
 } PrkJsCompileStrings;
 
 static const char* const prk_js_compile_text_keys[9] = {"output", "language", "compiler", "program", "std",
                                                         "cwd",    "kind",     "archiver", "msvcArch"};
-static const char* const prk_js_compile_list_keys[6] = {"sources", "includes",  "defines",
-                                                        "flags",   "libraries", "libraryDirs"};
+static const char* const prk_js_compile_list_keys[7] = {"sources",   "includes",    "defines",  "flags",
+                                                        "libraries", "libraryDirs", "linkFlags"};
 
 static void prk_release_js_compile_strings(JSContext* context, PrkJsCompileStrings* strings) {
     for (size_t index = 0; index < 9; ++index) {
         JS_FreeCString(context, strings->texts[index]);
     }
-    for (size_t list = 0; list < 6; ++list) {
+    for (size_t list = 0; list < 7; ++list) {
         prk_release_js_string_list(context, &strings->lists[list]);
     }
     memset(strings, 0, sizeof *strings);
@@ -65,6 +66,8 @@ static void prk_fill_js_compile_request(const PrkJsCompileStrings* strings, PrkC
     out_request->library_count = strings->lists[4].count;
     out_request->library_directories = strings->lists[5].items;
     out_request->library_directory_count = strings->lists[5].count;
+    out_request->link_flags = strings->lists[6].items;
+    out_request->link_flag_count = strings->lists[6].count;
 }
 
 /** @brief Checks option combinations. @return 0, or -1 with an exception pending. */
@@ -95,13 +98,14 @@ static int prk_read_js_compile_request(JSContext* context, const PrkJsScript* sc
     static const char* const kinds[] = {"executable", "object", "static_library", "shared_library", NULL};
     static const char* const known[] = {"sources",   "output",      "language", "compiler", "program",   "std",
                                         "includes",  "defines",     "flags",    "werror",   "cwd",       "kind",
-                                        "libraries", "libraryDirs", "archiver", "msvcArch", "timeoutMs", NULL};
+                                        "libraries", "libraryDirs", "archiver", "msvcArch", "timeoutMs", "linkFlags",
+                                        NULL};
     int status = prk_check_js_option_keys(context, options, known, "prk.compile");
     for (size_t index = 0; status == 0 && index < 9; ++index) {
         status = prk_read_js_text_option(context, options, prk_js_compile_text_keys[index], "prk.compile",
                                          &strings->texts[index]);
     }
-    for (size_t index = 0; status == 0 && index < 6; ++index) {
+    for (size_t index = 0; status == 0 && index < 7; ++index) {
         status = prk_read_js_list_option(context, options, prk_js_compile_list_keys[index], "prk.compile",
                                          &strings->lists[index]);
     }

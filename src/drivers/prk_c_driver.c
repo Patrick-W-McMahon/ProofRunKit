@@ -100,6 +100,7 @@ static PrkStatus check_compile_request(const PrkProcessRunner* runner, const Prk
         (request->include_directory_count != 0 && request->include_directories == NULL) ||
         (request->define_count != 0 && request->defines == NULL) ||
         (request->extra_flag_count != 0 && request->extra_flags == NULL) ||
+        (request->link_flag_count != 0 && request->link_flags == NULL) ||
         (request->library_count != 0 && request->libraries == NULL) ||
         (request->library_directory_count != 0 && request->library_directories == NULL)) {
         return PRK_STATUS_INVALID_ARGUMENT;

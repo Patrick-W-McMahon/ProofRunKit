@@ -7,8 +7,8 @@
  *                              kind = "executable" | "object" | "static_library" | "shared_library",
  *                              compiler = "auto", program = nil, archiver = nil, msvc_arch = "x64",
  *                              std = "c17", includes = {"include"}, defines = {"NDEBUG"}, flags = {"-O2"},
- *                              libraries = {"m"}, library_dirs = {"lib"}, werror = true, cwd = nil,
- *                              timeout_ms = 120000}
+ *                              link_flags = {"-Wl,-s"}, libraries = {"m"}, library_dirs = {"lib"}, werror = true,
+ *                              cwd = nil, timeout_ms = 120000}
  *
  * The result has every prk.run_process field (ok, outcome, exit_code, stdout, stderr, elapsed_ms, error)
  * plus compiler, program, command, output, kind, msvc_discovered, errors, warnings, and diagnostics (a sequence of
@@ -130,6 +130,7 @@ static void prk_read_lua_compile_lists(lua_State* state, PrkCompileRequest* out_
         prk_read_lua_string_list(state, 1, "includes", &out_request->include_directory_count);
     out_request->defines = prk_read_lua_string_list(state, 1, "defines", &out_request->define_count);
     out_request->extra_flags = prk_read_lua_string_list(state, 1, "flags", &out_request->extra_flag_count);
+    out_request->link_flags = prk_read_lua_string_list(state, 1, "link_flags", &out_request->link_flag_count);
     out_request->libraries = prk_read_lua_string_list(state, 1, "libraries", &out_request->library_count);
     out_request->library_directories =
         prk_read_lua_string_list(state, 1, "library_dirs", &out_request->library_directory_count);
@@ -233,9 +234,10 @@ static int prk_lua_compile(lua_State* state) {
     if (script->host.process_runner.spawn_process == NULL) {
         return luaL_error(state, "prk.compile: process spawn is not available in this host");
     }
-    static const char* const known[] = {"sources",   "output",       "language", "compiler",  "program",    "std",
-                                        "includes",  "defines",      "flags",    "werror",    "cwd",        "kind",
-                                        "libraries", "library_dirs", "archiver", "msvc_arch", "timeout_ms", NULL};
+    static const char* const known[] = {"sources",    "output",       "language", "compiler",  "program",    "std",
+                                        "includes",   "defines",      "flags",    "werror",    "cwd",        "kind",
+                                        "libraries",  "library_dirs", "archiver", "msvc_arch", "timeout_ms",
+                                        "link_flags", NULL};
     prk_check_lua_option_keys(state, 1, known);
     PrkCompileRequest request;
     prk_read_lua_compile_request(state, script, &request);

@@ -1,0 +1,97 @@
+-- Self-hosted (#55): ordinary C and C++ build-and-run workflows through prk.compile and prk.run_process, on the sample
+-- in tests/drivers/c/tally. tests/js/self/compile_workflow_test.js.in is the JavaScript twin. Single-source programs,
+-- libraries, warnings and parsed errors are in compile_test.lua.in. Every test skips when no compiler is found.
+
+local samples = "${c_driver_samples}"
+local tally = samples .. "/tally"
+local os_name = "${os}"
+local found_compiler
+
+local function compile_or_skip(options)
+    local result = prk.compile(options)
+    if result.outcome == "failed to start" then
+        prk.skip_test(tostring(result.error))
+    end
+    return result
+end
+
+-- Flags and file names depend on the compiler, so one probe compile picks it for every test.
+local function find_compiler()
+    if found_compiler == nil then
+        found_compiler = compile_or_skip{sources = samples .. "/hello.c", output = "./workflow_lua_probe"}.compiler
+    end
+    return found_compiler
+end
+
+-- tally.c stops with #error unless both macros arrive: one through defines, one through flags.
+local function offset_flag(compiler)
+    return compiler == "msvc" and "/DTALLY_OFFSET=1" or "-DTALLY_OFFSET=1"
+end
+
+local function build_c_program(compiler, output, extra_flags)
+    local flags = {offset_flag(compiler)}
+    for _, flag in ipairs(extra_flags or {}) do flags[#flags + 1] = flag end
+    return prk.compile{compiler = compiler, sources = {tally .. "/main.c", tally .. "/tally.c"}, output = output,
+                       includes = {tally .. "/include", tally .. "/config"}, defines = {"TALLY_SCALE=2"},
+                       flags = flags, werror = true}
+end
+
+prk.describe("compile_workflow_lua", function()
+    prk.add_test("c_sources_build_in_one_step_and_run", function()
+        local build = build_c_program(find_compiler(), "./workflow_lua_c")
+        prk.expect_exit_code(build, 0)
+        local within = prk.run_process{program = build.output, args = {"3", "4"}}
+        prk.expect_exit_code(within, 0)
+        prk.expect_match(within.stdout, "^total 15\r?\n$")
+        prk.expect_equal(within.stderr, "")
+        local over = prk.run_process{program = build.output, args = {"60"}}
+        prk.expect_exit_code(over, 4)
+        prk.expect_equal(over.stdout, "")
+        prk.expect_match(over.stderr, "^total 121 is over 100\r?\n$")
+    end)
+
+    prk.add_test("c_object_links_into_a_cpp_program", function()
+        local compiler = find_compiler()
+        local extension = compiler == "msvc" and ".obj" or ".o"
+        local library = prk.compile{compiler = compiler, kind = "object", sources = tally .. "/tally.c",
+                                    output = "./workflow_lua_tally" .. extension, includes = {tally .. "/include"},
+                                    defines = {"TALLY_SCALE=2"}, flags = {offset_flag(compiler)}, werror = true}
+        prk.expect_exit_code(library, 0)
+        local main = compile_or_skip{compiler = compiler, language = "c++", std = "c++17", kind = "object",
+                                     sources = tally .. "/main.cpp", output = "./workflow_lua_main" .. extension,
+                                     includes = {tally .. "/include"}, werror = true}
+        prk.expect_exit_code(main, 0)
+        local program = prk.compile{compiler = compiler, language = "c++", sources = {main.output, library.output},
+                                    output = "./workflow_lua_cpp"}
+        prk.expect_exit_code(program, 0)
+        local valid = prk.run_process{program = program.output, args = {"3", "4"}}
+        prk.expect_exit_code(valid, 0)
+        prk.expect_match(valid.stdout, "^C%+%+ total 15\r?\n$")
+        local invalid = prk.run_process{program = program.output, args = {"x"}}
+        prk.expect_exit_code(invalid, 5)
+        prk.expect_match(invalid.stderr, "^not a number\r?\n$")
+    end)
+
+    prk.add_test("missing_source_is_a_link_error", function()
+        local build = prk.compile{compiler = find_compiler(), sources = {tally .. "/main.c"},
+                                  output = "./workflow_lua_unlinked",
+                                  includes = {tally .. "/include", tally .. "/config"}}
+        prk.expect_equal(build.outcome, "exited")
+        prk.expect_false(build.ok)
+        prk.expect_true(build.errors >= 1, "the linker's error must be counted")
+        prk.expect_contains(build.stdout .. build.stderr, "tally_total")
+        prk.expect_false(prk.is_file_present(build.output), "a failed link must not leave a program")
+    end)
+
+    prk.add_test("linker_flags_reach_the_linker", function()
+        local compiler = find_compiler()
+        if compiler == "clang" and os_name == "windows" then
+            prk.skip_test("the map-file flag depends on which linker clang uses on Windows")
+        end
+        local map_file = "workflow_lua.map"
+        local flags = compiler == "msvc" and {"/link", "/MAP:" .. map_file}
+            or {(os_name == "macos" and "-Wl,-map," or "-Wl,-Map,") .. map_file}
+        prk.expect_exit_code(build_c_program(compiler, "./workflow_lua_mapped", flags), 0)
+        prk.expect_file_contains(map_file, "tally_total")
+    end)
+end)

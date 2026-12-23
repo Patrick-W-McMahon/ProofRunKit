@@ -1,0 +1,124 @@
+// Self-hosted (#55): ordinary C and C++ build-and-run workflows through prk.compile and prk.runProcess, on the sample
+// in tests/drivers/c/tally. JavaScript twin of tests/lua/self/compile_workflow_test.lua.in, plus the static library
+// workflow that only compile_test.lua.in covered. Every test skips when no compiler is found.
+
+prk.describe('compile_workflow_js', () => {
+    const samples = '${c_driver_samples}';
+    const tally = samples + '/tally';
+    const osName = '${os}';
+    let foundCompiler = null;
+
+    function compileOrSkip(options) {
+        const result = prk.compile(options);
+        if (result.outcome === 'failed to start') {
+            prk.skipTest(String(result.error));
+        }
+        return result;
+    }
+
+    // Flags and file names depend on the compiler, so one probe compile picks it for every test.
+    function findCompiler() {
+        if (foundCompiler === null) {
+            foundCompiler = compileOrSkip({sources: samples + '/hello.c', output: './workflow_js_probe'}).compiler;
+        }
+        return foundCompiler;
+    }
+
+    // tally.c stops with #error unless both macros arrive: one through defines, one through flags.
+    function offsetFlag(compiler) {
+        return compiler === 'msvc' ? '/DTALLY_OFFSET=1' : '-DTALLY_OFFSET=1';
+    }
+
+    function buildCProgram(compiler, output, extraFlags = []) {
+        return prk.compile({
+            compiler, output, sources: [tally + '/main.c', tally + '/tally.c'],
+            includes: [tally + '/include', tally + '/config'], defines: ['TALLY_SCALE=2'],
+            flags: [offsetFlag(compiler), ...extraFlags], werror: true,
+        });
+    }
+
+    prk.addTest('c_sources_build_in_one_step_and_run', () => {
+        const build = buildCProgram(findCompiler(), './workflow_js_c');
+        prk.expectExitCode(build, 0);
+        const within = prk.runProcess({program: build.output, args: ['3', '4']});
+        prk.expectExitCode(within, 0);
+        prk.expectMatch(within.stdout, /^total 15\r?\n$/);
+        prk.expectEqual(within.stderr, '');
+        const over = prk.runProcess({program: build.output, args: ['60']});
+        prk.expectExitCode(over, 4);
+        prk.expectEqual(over.stdout, '');
+        prk.expectMatch(over.stderr, /^total 121 is over 100\r?\n$/);
+    });
+
+    prk.addTest('c_object_links_into_a_cpp_program', () => {
+        const compiler = findCompiler();
+        const extension = compiler === 'msvc' ? '.obj' : '.o';
+        const library = prk.compile({
+            compiler, kind: 'object', sources: tally + '/tally.c', output: './workflow_js_tally' + extension,
+            includes: [tally + '/include'], defines: ['TALLY_SCALE=2'], flags: [offsetFlag(compiler)], werror: true,
+        });
+        prk.expectExitCode(library, 0);
+        const main = compileOrSkip({
+            compiler, language: 'c++', std: 'c++17', kind: 'object', sources: tally + '/main.cpp',
+            output: './workflow_js_main' + extension, includes: [tally + '/include'], werror: true,
+        });
+        prk.expectExitCode(main, 0);
+        const program = prk.compile({
+            compiler, language: 'c++', sources: [main.output, library.output], output: './workflow_js_cpp',
+        });
+        prk.expectExitCode(program, 0);
+        const valid = prk.runProcess({program: program.output, args: ['3', '4']});
+        prk.expectExitCode(valid, 0);
+        prk.expectMatch(valid.stdout, /^C\+\+ total 15\r?\n$/);
+        const invalid = prk.runProcess({program: program.output, args: ['x']});
+        prk.expectExitCode(invalid, 5);
+        prk.expectMatch(invalid.stderr, /^not a number\r?\n$/);
+    });
+
+    prk.addTest('missing_source_is_a_link_error', () => {
+        const build = prk.compile({
+            compiler: findCompiler(), sources: [tally + '/main.c'], output: './workflow_js_unlinked',
+            includes: [tally + '/include', tally + '/config'],
+        });
+        prk.expectEqual(build.outcome, 'exited');
+        prk.expectFalse(build.ok);
+        prk.expectTrue(build.errors >= 1, "the linker's error must be counted");
+        prk.expectContains(build.stdout + build.stderr, 'tally_total');
+        prk.expectFalse(prk.isFilePresent(build.output), 'a failed link must not leave a program');
+    });
+
+    prk.addTest('linker_flags_reach_the_linker', () => {
+        const compiler = findCompiler();
+        if (compiler === 'clang' && osName === 'windows') {
+            prk.skipTest('the map-file flag depends on which linker clang uses on Windows');
+        }
+        const mapFile = 'workflow_js.map';
+        const flags = compiler === 'msvc' ? ['/link', '/MAP:' + mapFile]
+            : [(osName === 'macos' ? '-Wl,-map,' : '-Wl,-Map,') + mapFile];
+        prk.expectExitCode(buildCProgram(compiler, './workflow_js_mapped', flags), 0);
+        prk.expectFileContains(mapFile, 'tally_total');
+    });
+
+    prk.addTest('static_library_links_into_program', () => {
+        const compiler = findCompiler();
+        const isMsvc = compiler === 'msvc';
+        const object = prk.compile({
+            compiler, kind: 'object', sources: samples + '/mathlib.c', werror: true,
+            output: isMsvc ? './workflow_js_mathlib.obj' : './workflow_js_mathlib.o',
+        });
+        prk.expectExitCode(object, 0);
+        const archive = prk.compile({
+            compiler, kind: 'static_library', sources: [object.output],
+            output: isMsvc ? './workflow_js_mathlib.lib' : './libworkflow_js_mathlib.a',
+        });
+        prk.expectExitCode(archive, 0);
+        const program = prk.compile({
+            compiler, sources: [samples + '/uses_mathlib.c'], output: './workflow_js_uses_mathlib',
+            includes: [samples], libraryDirs: ['.'], libraries: ['workflow_js_mathlib'], werror: true,
+        });
+        prk.expectExitCode(program, 0);
+        const run = prk.runProcess({program: program.output});
+        prk.expectExitCode(run, 0);
+        prk.expectContains(run.stdout, '2 + 3 = 5');
+    });
+});

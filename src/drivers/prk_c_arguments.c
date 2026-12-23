@@ -64,6 +64,21 @@ static void append_libraries(PrkArgumentList* arguments, const PrkCompileRequest
     }
 }
 
+/**
+ * @brief Appends @p flags unchanged, except for a repeated /link (or -link): cl hands everything after the first one to
+ *        the linker, so a second one would reach the linker as an option it does not know.
+ * @param is_linking 1 once /link was appended (a documented mutator).
+ */
+static void append_msvc_flags(PrkArgumentList* arguments, const char* const* flags, size_t count, int* is_linking) {
+    for (size_t index = 0; index < count; ++index) {
+        const int is_link_option = strcmp(flags[index], "/link") == 0 || strcmp(flags[index], "-link") == 0;
+        if (!is_link_option || !*is_linking) {
+            prk_append_argument(arguments, "", flags[index]);
+        }
+        *is_linking |= is_link_option;
+    }
+}
+
 /** @brief Appends the MSVC cl arguments. */
 static void append_msvc_arguments(PrkArgumentList* arguments, const PrkCompileRequest* request,
                                   const char* output_path) {
@@ -85,9 +100,15 @@ static void append_msvc_arguments(PrkArgumentList* arguments, const PrkCompileRe
     append_each(arguments, "/D", request->defines, request->define_count);
     append_each(arguments, "", request->sources, request->source_count);
     prk_append_argument(arguments, request->kind == PRK_OUTPUT_OBJECT ? "/Fo" : "/Fe", output_path);
-    append_each(arguments, "", request->extra_flags, request->extra_flag_count);
-    if (request->kind != PRK_OUTPUT_OBJECT && request->library_count + request->library_directory_count > 0) {
-        prk_append_argument(arguments, "/link", "");
+    int is_linking = 0;
+    append_msvc_flags(arguments, request->extra_flags, request->extra_flag_count, &is_linking);
+    if (request->kind != PRK_OUTPUT_OBJECT &&
+        (request->link_flag_count != 0 || request->library_count != 0 || request->library_directory_count != 0)) {
+        if (!is_linking) {
+            prk_append_argument(arguments, "/link", "");
+            is_linking = 1;
+        }
+        append_msvc_flags(arguments, request->link_flags, request->link_flag_count, &is_linking);
         append_each(arguments, "/LIBPATH:", request->library_directories, request->library_directory_count);
         append_libraries(arguments, request, 1);
     }
@@ -119,6 +140,7 @@ static void append_gcc_arguments(PrkArgumentList* arguments, const PrkCompileReq
     prk_append_argument(arguments, "-o", "");
     prk_append_argument(arguments, "", output_path);
     if (request->kind != PRK_OUTPUT_OBJECT) {
+        append_each(arguments, "", request->link_flags, request->link_flag_count);
         append_each(arguments, "-L", request->library_directories, request->library_directory_count);
         append_libraries(arguments, request, 0);
     }

@@ -159,7 +159,7 @@ See [native library fixtures](native-fixtures.md).
 
 `prk.compile{sources = {...}, output = ..., kind = "executable" | "object" | "static_library" | "shared_library",
 language = "c" | "c++", compiler = "auto" | "gcc" | "clang" | "msvc", std = ..., includes = {...}, defines = {...},
-libraries = {...}, library_dirs = {...}, flags = {...}, werror = true}` compiles with a real toolchain (MSVC is found
+libraries = {...}, library_dirs = {...}, flags = {...}, link_flags = {...}, werror = true}` compiles with a real toolchain (MSVC is found
 with vswhere when `cl` is not on PATH) and returns the `prk.run_process` fields plus `diagnostics`, `errors`,
 `warnings`, `output`, `kind`, `msvc_discovered`, and `command`; see
 [c-cpp-driver.md](c-cpp-driver.md) ([#14](https://github.com/Patrick-W-McMahon/ProofRunKit/issues/14)).
@@ -216,7 +216,7 @@ The JavaScript engine ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/is
 | result `exit_code`, `elapsed_ms`, `stdout_truncated` | result `exitCode`, `elapsedMs`, `stdoutTruncated` |
 | `prk.expect_exit_code(result, code)` | `prk.expectExitCode(result, code)` |
 | `prk.call_native{library=, export=, signature=, args=, timeout_ms=}` | `prk.callNative({library, export, signature, args, timeoutMs})` |
-| `prk.compile{..., library_dirs=, msvc_arch=, timeout_ms=}` | `prk.compile({..., libraryDirs, msvcArch, timeoutMs})` |
+| `prk.compile{..., library_dirs=, link_flags=, msvc_arch=, timeout_ms=}` | `prk.compile({..., libraryDirs, linkFlags, msvcArch, timeoutMs})` |
 | compile result `msvc_discovered` | compile result `msvcDiscovered` |
 
 ## Sandbox

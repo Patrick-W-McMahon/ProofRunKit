@@ -231,14 +231,14 @@ std::string check_expected_files(const PreparedEntry& prepared, const SuiteRunSe
 }
 
 /** @brief Checks exit code and output; returns "" or why the entry failed. */
-std::string check_entry_result(const TestEntry& entry, const PrkProcessResult& result) {
+std::string check_entry_result(const TestEntry& entry, const PrkProcessResult& result, bool represented_failure) {
     if (result.outcome == PRK_PROCESS_FAILED_TO_START) {
         return std::string("failed to start: ") + result.error_message;
     }
     if (result.outcome != PRK_PROCESS_EXITED) {
         return result.outcome == PRK_PROCESS_TIMED_OUT ? "timed out" : "ended by a signal";
     }
-    if (result.exit_code != entry.expected_exit_code) {
+    if (!represented_failure && result.exit_code != entry.expected_exit_code) {
         return "exit code " + std::to_string(result.exit_code) + ", expected " +
                std::to_string(entry.expected_exit_code) + describe_output_excerpt(result, 240);
     }
@@ -329,8 +329,12 @@ std::vector<SuiteTestResult> run_test_entry(const TestEntry& entry, const TestCo
             return {SuiteTestResult{entry.name, PRK_OUTCOME_FAILED, "cannot create " + folder + ": " + problem, 0}};
         }
     }
-    if (!prepared.report_path.empty() && services.write_file) {
-        (void)services.write_file(prepared.report_path, "");  // No stale report from an earlier run.
+    if (!prepared.report_path.empty()) {
+        const std::string stale = services.write_file ? services.write_file(prepared.report_path, "") : "no file access";
+        if (!stale.empty()) {
+            return {SuiteTestResult{entry.name, PRK_OUTCOME_FAILED,
+                                    "cannot clear old report " + prepared.report_path + ": " + stale, 0}};
+        }
     }
     if (!prepared.junit_report_path.empty()) {
         // A report left by an earlier run must never pass for this one.
@@ -347,20 +351,27 @@ std::vector<SuiteTestResult> run_test_entry(const TestEntry& entry, const TestCo
     if (!problem.empty()) {
         return {SuiteTestResult{entry.name, PRK_OUTCOME_FAILED, problem, 0}};
     }
-    problem = check_entry_result(entry, result);
     const std::uint64_t elapsed_ms = result.elapsed_ms;
-    prk_release_process_result(&result);
-    if (problem.empty()) problem = check_expected_files(prepared, settings, services);
     std::vector<SuiteTestResult> results;
+    std::string report_problem;
     if (!prepared.report_path.empty() || !prepared.junit_report_path.empty()) {
-        std::string report_problem;
         results = prepared.junit_report_path.empty()
                       ? read_suite_entry_report(entry.name, prepared.report_path, services, report_problem)
                       : read_suite_entry_junit_report(entry.name, prepared.junit_report_path, services, report_problem);
-        if (problem.empty()) {
-            problem = report_problem;
-        }
     }
+    // prk run returns 1 for failed leaf tests. A fresh, valid script report
+    // already accounts for those failures; do not invent an extra failed test.
+    // Preserve independent process, output, file and report errors, including
+    // a nonstandard exit or an exit 1 with no failed leaf. External commands
+    // and imported JUnit retain their explicit process-exit contracts.
+    const bool represented_script_failure = !entry.scripts.empty() && !prepared.report_path.empty() &&
+        prepared.junit_report_path.empty() && report_problem.empty() && entry.expected_exit_code == 0 &&
+        result.outcome == PRK_PROCESS_EXITED && result.exit_code == 1 &&
+        std::any_of(results.begin(), results.end(), [](const auto& test) { return test.outcome == PRK_OUTCOME_FAILED; });
+    problem = check_entry_result(entry, result, represented_script_failure);
+    prk_release_process_result(&result);
+    if (problem.empty()) problem = check_expected_files(prepared, settings, services);
+    if (problem.empty()) problem = report_problem;
     if (!problem.empty() || results.empty()) {
         results.push_back(SuiteTestResult{entry.name, problem.empty() ? PRK_OUTCOME_PASSED : PRK_OUTCOME_FAILED,
                                           problem, elapsed_ms});

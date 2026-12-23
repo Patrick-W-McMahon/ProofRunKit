@@ -13,7 +13,7 @@
     "junit_fixtures": "${config_dir}/tests/junit/fixtures",
     "spawn_child": "${selftest_dir}/prk_spawn_child${exe}",
     "windows_only": ["${config_dir}/installer/${os}"],
-    "msi_version": "0.1.2",
+    "msi_version": "0.1.3",
     "msi_x64": "${build_dir}/installer/ProofRunKit-${msi_version}-win-x64.msi",
     "msi_x86": "${build_dir}/installer/ProofRunKit-${msi_version}-win-x86.msi"
   },

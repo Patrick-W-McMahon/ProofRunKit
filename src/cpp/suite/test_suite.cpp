@@ -68,8 +68,13 @@ std::vector<SuiteTestResult> read_suite_entry_report(const std::string& entry_na
     }
     std::vector<SuiteTestResult> results;
     for (const JsonValue& test : tests->items) {
-        results.push_back(SuiteTestResult{entry_name + "/" + test.read_string_member("name"),
-                                          parse_outcome_name(test.read_string_member("outcome")),
+        const std::string name = test.read_string_member("name");
+        const std::string outcome = test.read_string_member("outcome");
+        if (name.empty() || (outcome != "passed" && outcome != "failed" && outcome != "skipped")) {
+            out_problem = "invalid JSON test result at " + report_path;
+            return {};
+        }
+        results.push_back(SuiteTestResult{entry_name + "/" + name, parse_outcome_name(outcome),
                                           test.read_string_member("message"), 0});
     }
     return results;

@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ProofRunKit
-    VERSION 0.1.2
+    VERSION 0.1.3
     DESCRIPTION "Single high-performance test executable core in C/C++ with Assembly hot paths"
     LANGUAGES C CXX)
 

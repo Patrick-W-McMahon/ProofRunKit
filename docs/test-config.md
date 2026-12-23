@@ -110,6 +110,9 @@ with `needs ${name}`, so `prk test` without `--build-dir` still runs everything 
 - `prk test` prints one progress line per entry (on stderr with `--json` / `--reporter junit`), then the combined
   results through the usual reporters: console, `--json`, `--reporter junit`, `--json-file`, and `--junit-file`.
 - Times in the combined report are milliseconds per entry. Tests read from a child report show 0.
+- For a script entry expecting exit 0, an ordinary exit 1 with a fresh, valid JSON report containing failed tests
+  counts those named test failures once. Independent process, output, file and report errors still add an entry failure.
+  External commands and JUnit imports keep their explicit exit-code contracts.
 - Exit codes: 0 all passed (skips allowed), 1 a test failed, 2 usage error or no config, 4 invalid config,
   5 a report file could not be written.
 

@@ -145,11 +145,54 @@ void test_checks_exit_codes_and_output(PrkTestContext* context, void*) {
     PRK_EXPECT(run_test_entry(entry, TestConfig{}, make_settings(), services)[0].message == "timed out");
 }
 
+void test_script_failure_count_and_process_contract(PrkTestContext* context, void*) {
+    FakeWorld world;
+    TestSuiteServices services = make_fake_services(world);
+    TestEntry entry;
+    entry.name = "script";
+    entry.scripts = {"test.lua"};
+    const std::string report = R"({"tests":[{"name":"pass","outcome":"passed","message":""},{"name":"fail","outcome":"failed","message":"assertion"}]})";
+    const std::string pass_report = R"({"tests":[{"name":"pass","outcome":"passed","message":""}]})";
+    auto invoke = [&](int code, PrkProcessOutcome outcome, const std::string& json) {
+        world.reply = [&, code, outcome, json](FakeWorld& w, const std::vector<std::string>& args) {
+            if (!json.empty()) w.files[args.back()] = json;
+            return FakeReply{code, "child stdout", "", outcome};
+        };
+        return run_test_entry(entry, TestConfig{}, make_settings(), services);
+    };
+    const auto leaf = invoke(1, PRK_PROCESS_EXITED, report);
+    PRK_EXPECT(leaf.size() == 2 && leaf[0].name == "script/pass" && leaf[1].name == "script/fail");
+    PRK_EXPECT(leaf[1].outcome == PRK_OUTCOME_FAILED && leaf[1].message == "assertion");
+    const auto inconsistent = invoke(1, PRK_PROCESS_EXITED, pass_report);
+    PRK_EXPECT(inconsistent.size() == 2 && inconsistent.back().name == "script" &&
+               inconsistent.back().outcome == PRK_OUTCOME_FAILED);
+    const auto crash = invoke(2, PRK_PROCESS_EXITED, report);
+    PRK_EXPECT(crash.size() == 3 && crash.back().name == "script");
+    const auto timeout = invoke(1, PRK_PROCESS_TIMED_OUT, report);
+    PRK_EXPECT(timeout.size() == 3 && timeout.back().message == "timed out");
+    const auto missing = invoke(1, PRK_PROCESS_EXITED, "");
+    PRK_EXPECT(missing.size() == 1 && missing[0].outcome == PRK_OUTCOME_FAILED);
+    const auto malformed = invoke(1, PRK_PROCESS_EXITED, R"({"tests":[{"name":"bad","outcome":"bogus"}]})");
+    PRK_EXPECT(malformed.size() == 1 && malformed[0].name == "script" && malformed[0].outcome == PRK_OUTCOME_FAILED);
+    entry.expected_stdout = "missing";
+    const auto output = invoke(1, PRK_PROCESS_EXITED, report);
+    PRK_EXPECT(output.size() == 3 && output.back().message.starts_with("expect_stdout"));
+    entry.expected_stdout.clear();
+    entry.expected_files.push_back(ExpectedFile{"/missing"});
+    const auto file = invoke(1, PRK_PROCESS_EXITED, report);
+    PRK_EXPECT(file.size() == 3 && file.back().outcome == PRK_OUTCOME_FAILED);
+    entry.expected_files.clear();
+    services.write_file = [](const std::string&, const std::string&) { return std::string("read-only"); };
+    const auto stale = invoke(1, PRK_PROCESS_EXITED, report);
+    PRK_EXPECT(stale.size() == 1 && stale[0].message.starts_with("cannot clear old report"));
+}
+
 }  // namespace
 
 PrkStatus register_suite_runner_tests(PrkRegistry& registry) {
     const PrkTestCase test_cases[] = {
         {"suite.checks_exit_codes_and_output", &test_checks_exit_codes_and_output, nullptr},
+        {"suite.script_failure_count_and_process_contract", &test_script_failure_count_and_process_contract, nullptr},
     };
     return register_test_cases(registry, test_cases);
 }

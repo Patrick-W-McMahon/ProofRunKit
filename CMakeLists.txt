@@ -52,6 +52,20 @@ add_library(prk_process STATIC src/process/prk_process.c src/process/prk_environ
 target_link_libraries(prk_process PUBLIC prk_core)
 prk_apply_project_warnings(prk_process)
 
+# ------------------------------------------------------- native library fixtures (#136)
+# Signature parsing, the runner protocol, the isolated runner, and the parent-side call. Lua/JS bindings live in
+# prk_script. Links dl on platforms where dlopen is in libdl.
+add_library(prk_native STATIC
+    src/native/prk_native_signature.c
+    src/native/prk_native_protocol.c
+    src/native/prk_native_invoke.c
+    src/native/prk_native_execute.c
+    src/native/prk_native_client.c
+    src/native/prk_native_runner.c)
+target_include_directories(prk_native PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/native")
+target_link_libraries(prk_native PUBLIC prk_core prk_process PRIVATE ${CMAKE_DL_LIBS})
+prk_apply_project_warnings(prk_native)
+
 # ------------------------------------------------------------- language drivers (#14 ...)
 add_library(prk_drivers STATIC src/drivers/prk_c_driver.c src/drivers/prk_c_arguments.c src/drivers/prk_c_diagnostics.c
     src/drivers/prk_msvc_toolchain.c
@@ -77,8 +91,10 @@ add_library(prk_script STATIC
     src/script/prk_lua_sandbox.c
     src/script/prk_lua_script.c
     src/script/prk_js_api.c
-    src/script/prk_js_script.c)
-target_link_libraries(prk_script PUBLIC prk_core prk_process prk_drivers PRIVATE prk_lua prk_quickjs)
+    src/script/prk_js_script.c
+    src/script/prk_lua_native.c
+    src/script/prk_js_native.c)
+target_link_libraries(prk_script PUBLIC prk_core prk_process prk_drivers prk_native PRIVATE prk_lua prk_quickjs)
 prk_apply_project_warnings(prk_script)
 
 # ------------------------------------------------------------- front end (C++20 CLI + reporters)

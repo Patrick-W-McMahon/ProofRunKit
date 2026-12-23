@@ -80,6 +80,11 @@ Assertion failures and skips are ordinary exceptions, so `try` / `catch` can ins
 (`error instanceof prk.AssertionError`). A test fails only if one escapes. Any other uncaught exception fails the
 test with its message and stack.
 
+## Native library fixtures
+
+`prk.callNative({library, export, signature, args, timeoutMs})` calls a declared C export of a test-owned shared
+library in an isolated runner process (#136). See [native library fixtures](native-fixtures.md).
+
 ## Sandbox
 
 The sandbox is a safety aid for honest test code, not a security boundary for hostile code (see

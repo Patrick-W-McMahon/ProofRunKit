@@ -168,8 +168,8 @@ void prk_format_compile_output_path(const char* requested, PrkOutputKind kind, c
             name = cursor + 1;
         }
     }
-    if (kind == PRK_OUTPUT_EXECUTABLE && strchr(name, '.') == NULL && copied + 5 <= capacity) {
-        memcpy(out_path + copied, ".exe", 5);
+    if ((kind == PRK_OUTPUT_EXECUTABLE || kind == PRK_OUTPUT_SHARED_LIBRARY) && strchr(name, '.') == NULL && copied + 5 <= capacity) {
+        memcpy(out_path + copied, kind == PRK_OUTPUT_SHARED_LIBRARY ? ".dll" : ".exe", 5);
     }
 #else
     (void)kind;

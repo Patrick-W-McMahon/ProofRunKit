@@ -167,6 +167,14 @@ void test_formats_output_path(PrkTestContext* context, void*) {
 #endif
     prk_format_compile_output_path("build/hello.out", PRK_OUTPUT_EXECUTABLE, path.data(), path.size());
     PRK_EXPECT(std::strcmp(path.data(), "build/hello.out") == 0);
+    prk_format_compile_output_path("./plugin", PRK_OUTPUT_SHARED_LIBRARY, path.data(), path.size());
+#if defined(_WIN32)
+    PRK_EXPECT(std::strcmp(path.data(), "./plugin.dll") == 0);
+#else
+    PRK_EXPECT(std::strcmp(path.data(), "./plugin") == 0);
+#endif
+    prk_format_compile_output_path("./plugin.dll", PRK_OUTPUT_SHARED_LIBRARY, path.data(), path.size());
+    PRK_EXPECT(std::strcmp(path.data(), "./plugin.dll") == 0);
 }
 
 void test_names_families_and_programs(PrkTestContext* context, void*) {

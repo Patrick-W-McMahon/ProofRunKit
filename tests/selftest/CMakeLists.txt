@@ -8,6 +8,7 @@ add_executable(proofrunkit_selftest
     test_lua_engine.cpp
     test_lua_test_api.cpp
     test_process_spawn.cpp
+    test_native_fixture.cpp
     test_script_process_api.cpp
     test_c_driver.cpp
     test_c_driver_toolchain.cpp
@@ -22,7 +23,7 @@ add_executable(proofrunkit_selftest
     test_suite_config.cpp
     test_suite_runner.cpp
     test_junit_report.cpp)
-target_link_libraries(proofrunkit_selftest PRIVATE prk_frontend)
+target_link_libraries(proofrunkit_selftest PRIVATE prk_frontend prk_native)
 prk_apply_project_warnings(proofrunkit_selftest)
 prk_add_windows_resources(proofrunkit_selftest)
 if(PRK_FORCE_C_FALLBACK)

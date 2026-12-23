@@ -634,6 +634,7 @@ int prk_open_lua_test_api(lua_State* state) {
     lua_setfield(state, -2, "lua_version");
     (void)prk_add_lua_process_api(state);
     (void)prk_add_lua_compile_api(state);
+    (void)prk_add_lua_native_api(state);
 
     PrkLuaPreludeReader reader = {0};
     if (lua_load(state, &prk_read_lua_prelude_piece, &reader, "=prk", "t") != LUA_OK) {

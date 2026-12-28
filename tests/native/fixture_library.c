@@ -67,6 +67,25 @@ PRK_FIXTURE_EXPORT int32_t fixture_print_and_add(int32_t left, int32_t right) {
     return left + right;
 }
 
+/* Writes count deterministic lines to stdout, to verify long output does not truncate the runner response (#150). */
+PRK_FIXTURE_EXPORT int32_t fixture_print_lines(int32_t count) {
+    for (int32_t index = 0; index < count; ++index) {
+        printf("fixture-line-%04d\n", index);
+    }
+    fflush(stdout);
+    return 42;
+}
+
+/* Writes count deterministic lines to stdout and then aborts, confirming crashes still report as crash (#150). */
+PRK_FIXTURE_EXPORT int32_t fixture_print_lines_then_crash(int32_t count) {
+    for (int32_t index = 0; index < count; ++index) {
+        printf("fixture-line-%04d\n", index);
+    }
+    fflush(stdout);
+    abort();
+    return 0;
+}
+
 /* A crashing fixture can print protocol-shaped text before aborting. */
 PRK_FIXTURE_EXPORT int32_t fixture_fake_success_then_crash(void) {
     fputs("PRKNF1\nstatus ok\nreturn i32 42\noutput -\nmessage -\nend\n", stdout);

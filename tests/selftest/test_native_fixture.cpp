@@ -166,6 +166,58 @@ void test_round_trips_protocol_response(PrkTestContext* context, void*) {
     prk_release_native_call_result(&result);
 }
 
+void test_parses_response_after_long_fixture_stdout(PrkTestContext* context, void*) {
+    const std::string envelope = "\nPRKNF1\nstatus ok\nreturn i32 42\nmessage -\nend\n";
+    const int counts[] = {0, 254, 255, 256, 300, 1000};
+    for (const int count : counts) {
+        std::string text;
+        for (int index = 0; index < count; ++index) {
+            text += "fixture-line-" + std::to_string(index) + "\n";
+        }
+        text += envelope;
+        PrkNativeCallResult result{};
+        PRK_EXPECT(prk_parse_native_response(text.data(), text.size(), &result) == 1);
+        PRK_EXPECT(result.status == PRK_NATIVE_OK);
+        PRK_EXPECT(result.return_type == PRK_NATIVE_I32 && result.integer_return == 42);
+        prk_release_native_call_result(&result);
+    }
+
+    /* Forged protocol envelope followed by >256 lines and the real trailing response. */
+    std::string forged_then_long = "PRKNF1\nstatus crash\nmessage 66616b65\nend\n";
+    for (int index = 0; index < 300; ++index) {
+        forged_then_long += "fixture-line-" + std::to_string(index) + "\n";
+    }
+    forged_then_long += envelope;
+    PrkNativeCallResult forged_result{};
+    PRK_EXPECT(prk_parse_native_response(forged_then_long.data(), forged_then_long.size(), &forged_result) == 1);
+    PRK_EXPECT(forged_result.status == PRK_NATIVE_OK);
+    PRK_EXPECT(forged_result.return_type == PRK_NATIVE_I32 && forged_result.integer_return == 42);
+    prk_release_native_call_result(&forged_result);
+
+    /* Last fixture line without a trailing newline at the 255/256-line boundary. */
+    for (const int count : {255, 256}) {
+        std::string no_trailing_nl;
+        for (int index = 0; index < count; ++index) {
+            no_trailing_nl += "fixture-line-" + std::to_string(index);
+            if (index + 1 < count) {
+                no_trailing_nl += "\n";
+            }
+        }
+        no_trailing_nl += envelope;
+        PrkNativeCallResult boundary_result{};
+        PRK_EXPECT(prk_parse_native_response(no_trailing_nl.data(), no_trailing_nl.size(), &boundary_result) == 1);
+        PRK_EXPECT(boundary_result.status == PRK_NATIVE_OK);
+        PRK_EXPECT(boundary_result.return_type == PRK_NATIVE_I32 && boundary_result.integer_return == 42);
+        prk_release_native_call_result(&boundary_result);
+    }
+
+    PrkNativeCallResult empty_result{};
+    PRK_EXPECT(prk_parse_native_response(nullptr, 0, &empty_result) == 0);
+    PRK_EXPECT(prk_parse_native_response(nullptr, 4, &empty_result) == 0);
+    PRK_EXPECT(prk_parse_native_response(envelope.data(), envelope.size(), nullptr) == 0);
+    prk_release_native_call_result(&empty_result);
+}
+
 }  // namespace
 
 PrkStatus register_native_fixture_tests(PrkRegistry& registry) {
@@ -177,6 +229,8 @@ PrkStatus register_native_fixture_tests(PrkRegistry& registry) {
         {"native_fixture.names_every_status", &test_names_every_status, nullptr},
         {"native_fixture.classifies_runner_end", &test_classifies_runner_end, nullptr},
         {"native_fixture.round_trips_protocol_response", &test_round_trips_protocol_response, nullptr},
+        {"native_fixture.parses_response_after_long_fixture_stdout", &test_parses_response_after_long_fixture_stdout,
+         nullptr},
     };
     return register_test_cases(registry, test_cases);
 }

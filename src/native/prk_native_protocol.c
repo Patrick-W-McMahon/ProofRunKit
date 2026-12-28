@@ -378,29 +378,66 @@ static int prk_find_native_status_by_name(const char* name, PrkNativeCallStatus*
     return 0;
 }
 
+/**
+ * @brief Finds the byte offset of the last standalone protocol header line in @p text.
+ *
+ * Fixture output printed before the runner's response can span any number of lines and may include
+ * protocol-shaped text; scanning for the final exact header line skips arbitrary preceding output
+ * without bounding total stdout lines.
+ */
+static int prk_find_last_native_header_offset(const char* text, size_t length, size_t* out_offset) {
+    const size_t header_length = strlen(PRK_NATIVE_PROTOCOL_HEADER);
+    int found = 0;
+    size_t last_offset = 0;
+    size_t line_start = 0;
+    while (line_start < length) {
+        const char* const newline = (const char*)memchr(text + line_start, '\n', length - line_start);
+        const size_t line_end = newline != NULL ? (size_t)(newline - text) : length;
+        size_t trimmed_end = line_end;
+        if (trimmed_end > line_start && text[trimmed_end - 1] == '\r') {
+            --trimmed_end;
+        }
+        if (trimmed_end - line_start == header_length &&
+            memcmp(text + line_start, PRK_NATIVE_PROTOCOL_HEADER, header_length) == 0) {
+            last_offset = line_start;
+            found = 1;
+        }
+        if (newline == NULL) {
+            break;
+        }
+        line_start = line_end + 1;
+    }
+    if (found) {
+        *out_offset = last_offset;
+    }
+    return found;
+}
+
 int prk_parse_native_response(const char* text, size_t length, PrkNativeCallResult* out_result) {
-    char* const copy = (char*)malloc(length + 1);
+    if (out_result == NULL || (text == NULL && length > 0)) {
+        return 0;
+    }
+    /* Use the last header line: earlier ones could only come from fixture output. */
+    size_t header_offset = 0;
+    if (text == NULL || !prk_find_last_native_header_offset(text, length, &header_offset)) {
+        return 0;
+    }
+    const size_t envelope_length = length - header_offset;
+    char* const copy = (char*)malloc(envelope_length + 1);
     if (copy == NULL) {
         return 0;
     }
-    memcpy(copy, text != NULL ? text : "", length);
-    copy[length] = '\0';
-    char* lines[256];
-    const size_t count = prk_split_lines(copy, lines, 256);
-    /* Use the last header line: earlier ones could only come from fixture output. */
-    size_t start = count;
-    for (size_t index = 0; index < count; ++index) {
-        if (strcmp(lines[index], PRK_NATIVE_PROTOCOL_HEADER) == 0) {
-            start = index;
-        }
-    }
-    int ok = start < count;
+    memcpy(copy, text + header_offset, envelope_length);
+    copy[envelope_length] = '\0';
+    char* lines[16];
+    const size_t count = prk_split_lines(copy, lines, 16);
+    int ok = count >= 1 && strcmp(lines[0], PRK_NATIVE_PROTOCOL_HEADER) == 0;
     int ended = 0;
     int has_status = 0;
     int has_return = 0;
     int has_output = 0;
     int has_message = 0;
-    for (size_t index = start + 1; ok && index < count && !ended; ++index) {
+    for (size_t index = 1; ok && index < count && !ended; ++index) {
         const char* value = NULL;
         if (strcmp(lines[index], "end") == 0) {
             ended = 1;
@@ -454,5 +491,12 @@ int prk_parse_native_response(const char* text, size_t length, PrkNativeCallResu
         }
     }
     free(copy);
-    return ok && ended && has_status && has_message && (out_result->status == PRK_NATIVE_OK || (!has_return && !has_output));
+    const int parsed = ok && ended && has_status && has_message &&
+                       (out_result->status == PRK_NATIVE_OK || (!has_return && !has_output));
+    if (!parsed) {
+        free(out_result->output);
+        out_result->output = NULL;
+        out_result->output_length = 0;
+    }
+    return parsed;
 }

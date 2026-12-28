@@ -63,6 +63,21 @@ prk.add_test("self.native_fixture.fixture_output_does_not_break_protocol", funct
     prk.expect_equal(result.value, 42)
 end)
 
+prk.add_test("self.native_fixture.long_stdout_does_not_break_protocol", function()
+    for _, count in ipairs({0, 4, 254, 255, 256, 300}) do
+        local result = call("fixture_print_lines", "i32(i32)", {count})
+        prk.expect_true(result.ok)
+        prk.expect_equal(result.status, "ok")
+        prk.expect_equal(result.value, 42)
+    end
+end)
+
+prk.add_test("self.native_fixture.long_stdout_then_crash_is_still_crash", function()
+    local result = call("fixture_print_lines_then_crash", "i32(i32)", {300})
+    prk.expect_false(result.ok)
+    prk.expect_equal(result.status, "crash")
+end)
+
 prk.add_test("self.native_fixture.missing_fixture_is_distinct", function()
     local result = prk.call_native{library = "./no_such_fixture_library.so", export = "fixture_add",
                                    signature = "i32(i32, i32)", args = {1, 2}}

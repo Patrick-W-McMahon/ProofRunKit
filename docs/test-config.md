@@ -66,7 +66,7 @@ Test logic stays in Lua and JavaScript test scripts. The configuration only says
 | --- | --- |
 | `name` | Unique; letters, digits, `_`, `-`, `.`. Results are named `<name>/<test>` or `<name>`. |
 | `run` | Script or scripts, run as `<runner> run <scripts> <args>`. Exactly one of `run` / `command`. |
-| `command` | Program and arguments, started directly (no shell). A bare name is looked up on PATH. |
+| `command` | Program and arguments, started directly (no shell). A bare name is looked up on PATH. On Windows the lookup also tries the `PATHEXT` extensions and `.ps1`, and `.cmd`/`.bat` shims run through `cmd.exe` while `.ps1` shims run through PowerShell (see [Process-spawn layer](process-spawn.md), #151). |
 | `args` | Extra arguments after the scripts or command. |
 | `cwd` | Working folder (default: the config folder). |
 | `env` | Environment for this entry, over `defaults.env`. |

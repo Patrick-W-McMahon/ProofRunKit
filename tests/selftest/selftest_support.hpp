@@ -73,6 +73,8 @@ PrkStatus register_junit_report_tests(PrkRegistry& registry);
 PrkStatus register_script_loading_tests(PrkRegistry& registry);
 /** @brief Registers directory listing and glob tests (#148). */
 PrkStatus register_glob_and_files_tests(PrkRegistry& registry);
+/** @brief Registers Windows command-shim tests (#151). */
+PrkStatus register_windows_shim_tests(PrkRegistry& registry);
 
 /**
  * @brief Registers each test case in order, stopping at the first error.

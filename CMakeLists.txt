@@ -102,7 +102,10 @@ add_library(prk_script STATIC
     src/script/prk_js_native.c
     src/script/prk_script_group.c
     src/script/prk_lua_group.c
-    src/script/prk_js_group.c)
+    src/script/prk_js_group.c
+    src/script/prk_glob.c
+    src/script/prk_lua_files.c
+    src/script/prk_js_files.c)
 target_link_libraries(prk_script PUBLIC prk_core prk_process prk_drivers prk_native PRIVATE prk_lua prk_quickjs)
 prk_apply_project_warnings(prk_script)
 

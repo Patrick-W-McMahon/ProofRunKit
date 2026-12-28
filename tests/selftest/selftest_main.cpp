@@ -30,6 +30,7 @@ PrkStatus register_all_selftests(PrkRegistry& registry) {
         &prk::selftest::register_suite_runner_tests,       &prk::selftest::register_junit_report_tests,
         &prk::selftest::register_suite_parallel_tests,
         &prk::selftest::register_native_group_tests,
+        &prk::selftest::register_glob_and_files_tests,
     };
     for (const RegisterSuite register_suite : suites) {
         const PrkStatus status = register_suite(registry);

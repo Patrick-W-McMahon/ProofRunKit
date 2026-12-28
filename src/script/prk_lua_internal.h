@@ -148,4 +148,10 @@ PrkLuaScript* prk_require_loading_lua_script(lua_State* state, const char* funct
  */
 int prk_raise_lua_error_object(lua_State* state, const char* type_name, const char* message);
 
+/**
+ * @brief Adds prk.list_files and prk.glob to the prk table on top of the stack (prk_lua_files.c, #148).
+ * @return 0.
+ */
+int prk_add_lua_files_api(lua_State* state);
+
 #endif /* PROOFRUNKIT_PRK_LUA_INTERNAL_H */

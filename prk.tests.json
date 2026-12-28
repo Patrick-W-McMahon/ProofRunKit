@@ -93,6 +93,7 @@
       "run": ["tests/lua/self/registration_test.lua", "tests/js/self/registration_test.js"],
       "expect_output": "registration_lua\\.copied_name [\\s\\S]*registration_js\\.copied_name [\\s\\S]*12 tests: 12 passed, 0 failed, 0 skipped" },
     { "name": "self.timing_and_files", "run": "tests/lua/self/timing_and_files_test.lua" },
+    { "name": "self.directory_glob", "run": ["tests/lua/self/directory_glob_test.lua", "tests/js/self/directory_glob_test.js"] },
     { "name": "self.tags", "run": "tests/lua/self/tags_test.lua", "args": ["--tag", "selected", "--exclude-tag", "excluded"], "expect_output": "3 tests: 2 passed, 0 failed, 1 skipped" },
     { "name": "self.sandbox", "run": ["tests/lua/self/sandbox_test.lua", "tests/js/self/sandbox_test.js"] },
     { "name": "self.finalizers", "run": "tests/lua/self/finalizers_test.lua" },

@@ -108,6 +108,8 @@ test, and the report includes the message and a stack traceback.
 | `prk.measure_elapsed_ms(action, ...)` | Calls `action(...)` and returns the elapsed milliseconds. |
 | `prk.is_file_present(path)` | `true` when `path` is an existing regular file. |
 | `prk.read_text_file(path)` | The whole file as a string (bytes unchanged). The file must fit in the script's memory limit. |
+| `prk.list_files(path [, {recursive=, pattern=, include_directories=}])` | Sorted, forward-slash normalized relative paths under `path` (bounded to depth 64 and 16,384 entries; skips symlinks). `pattern` supports `*`, `?`, and `**`. |
+| `prk.glob(pattern [, {include_directories=}])` | Sorted, forward-slash normalized relative paths matching glob `pattern` (`*`, `?`, `**`). Returns `{}` when the static directory prefix does not exist. |
 | `prk.sha256(text)` / `prk.sha256_file(path)` | Lowercase SHA-256 of string bytes or file bytes. File hashing streams through the host and follows the same path policy. |
 | `prk.expect_files_equal(a, b)` / `prk.expect_matches_golden(text, path)` | Compare bytes and fail at the first differing line and zero-based byte offset. File paths follow the same policy. The first file in a file-to-file comparison must fit within the remaining script memory limit. |
 
@@ -216,6 +218,7 @@ The JavaScript engine ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/is
 | `prk.fail_test`, `prk.skip_test` | `prk.failTest`, `prk.skipTest` |
 | `prk.read_clock_ms`, `prk.measure_elapsed_ms` | `prk.readClockMs`, `prk.measureElapsedMs` |
 | `prk.is_file_present`, `prk.read_text_file` | `prk.isFilePresent`, `prk.readTextFile` |
+| `prk.list_files(path, {recursive=, pattern=, include_directories=})`, `prk.glob(pattern, {include_directories=})` | `prk.listFiles(path, {recursive, pattern, includeDirectories})`, `prk.glob(pattern, {includeDirectories})` |
 | `prk.run_process{program=, args=, cwd=, env=, inherit_env=, stdin=, timeout_ms=, output_limit=}` | `prk.runProcess({program, args, cwd, env, inheritEnv, stdin, timeoutMs, outputLimit})` |
 | result `exit_code`, `elapsed_ms`, `stdout_truncated` | result `exitCode`, `elapsedMs`, `stdoutTruncated` |
 | `prk.expect_exit_code(result, code)` | `prk.expectExitCode(result, code)` |
@@ -238,7 +241,7 @@ boundary for hostile code (see [DISCLAIMER.md](../DISCLAIMER.md)).
 | Memory | Each script's Lua state may hold at most 64 MiB. Exceeding it fails the current test with `memory limit of ... bytes exceeded`; the next test starts after a garbage collection. |
 | Instructions | Loading a script, and each test (its hooks and body together), may run at most 200 million Lua VM instructions. Exceeding the budget fails the test with `instruction limit of ... instructions exceeded`. Catching that error with `pcall` does not help: the script is stopped again at its next instruction. |
 | Time | Optional per-test wall-clock timeout (`timeout_ms` or `--timeout`), checked every 1000 instructions. |
-| Files | Read-only, relative paths inside the working directory, through `prk.is_file_present` and `prk.read_text_file` only. |
+| Files | Read-only, relative paths inside the working directory, through `prk.is_file_present`, `prk.read_text_file`, `prk.list_files`, and `prk.glob` only. |
 | Processes | Only through `prk.run_process`, which the ProofRunKit front end grants. Programs run with the user's rights and are not sandboxed; they are always time-limited and killed with their children at the limit. |
 
 Use `prk run --memory-limit-mb N --instruction-limit N tests/example.lua` to tighten these limits per script.

@@ -172,4 +172,10 @@ int prk_add_js_group_api(JSContext* context, JSValueConst prk);
  */
 int prk_require_loading_js_script(JSContext* context, const char* function_name);
 
+/**
+ * @brief Adds prk.listFiles and prk.glob to the prk object (prk_js_files.c, #148).
+ * @param context Context. @param prk Object to extend. @return 0, or -1 with an exception pending.
+ */
+int prk_add_js_files_api(JSContext* context, JSValueConst prk);
+
 #endif /* PROOFRUNKIT_PRK_JS_INTERNAL_H */

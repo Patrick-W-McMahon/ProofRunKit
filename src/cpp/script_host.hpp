@@ -1,7 +1,7 @@
 /**
  * @file script_host.hpp
- * @brief The services the front end grants to test scripts (#12): print output, a monotonic clock,
- *        and read-only access to relative files under the working directory.
+ * @brief The services the front end grants to test scripts (#12, #148): print output, a monotonic clock,
+ *        and read-only access to relative files and directories under the working directory.
  *
  * ScriptHost adapts injectable std::function services to the C PrkScriptHost callbacks and applies
  * the path policy (is_script_data_path_allowed) before any file service runs, so fakes in tests get
@@ -27,6 +27,9 @@ struct ScriptHostServices {
     PrkProcessRunner process_runner{};  ///< Process spawn for scripts (#12, #13); spawn_process NULL disables it.
     std::function<PrkFileAccessStatus(const std::string& path, PrkReceiveFileBytes receive, void* sink)>
         stream_file;  ///< Optional streaming file reader; preferred over read_file.
+    std::function<PrkFileAccessStatus(const std::string& path, const PrkDirectoryListOptions& options,
+                                      PrkReceiveDirectoryEntry receive, void* sink)>
+        list_directory;  ///< Bounded, sorted directory listing (#148).
 };
 
 /**
@@ -36,6 +39,12 @@ struct ScriptHostServices {
  * @return True when the path stays inside the working directory (symbolic links are not resolved).
  */
 [[nodiscard]] bool is_script_data_path_allowed(std::string_view path);
+
+/**
+ * @brief Normalizes a relative directory path to forward slashes without leading "./" or trailing "/".
+ *        "." and "./" normalize to "". Pure function (#148).
+ */
+[[nodiscard]] std::string normalize_script_directory_prefix(std::string_view path);
 
 /**
  * @brief Services backed by std::chrono::steady_clock and std::filesystem, relative to the current directory.
@@ -64,6 +73,9 @@ private:
     static PrkFileAccessStatus find_file(void* host_state, const char* path);
     static PrkFileAccessStatus read_file(void* host_state, const char* path, PrkReceiveFileBytes receive_bytes,
                                          void* sink);
+    static PrkFileAccessStatus list_directory(void* host_state, const char* path,
+                                              const PrkDirectoryListOptions* options,
+                                              PrkReceiveDirectoryEntry receive_entry, void* sink);
 
     ScriptHostServices services_;
     std::ostream& print_output_;

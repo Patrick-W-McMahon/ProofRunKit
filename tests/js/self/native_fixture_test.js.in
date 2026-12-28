@@ -52,6 +52,28 @@ if (probe.outcome === 'failed to start') {
         prk.expectEqual(filled.output, 'ABCD');
     });
 
+    prk.addTest('self.native_fixture_js.fixture_output_does_not_break_protocol', () => {
+        const result = call('fixture_print_and_add', 'i32(i32, i32)', [20, 22]);
+        prk.expectTrue(result.ok);
+        prk.expectEqual(result.status, 'ok');
+        prk.expectEqual(result.value, 42);
+    });
+
+    prk.addTest('self.native_fixture_js.long_stdout_does_not_break_protocol', () => {
+        for (const count of [0, 4, 254, 255, 256, 300]) {
+            const result = call('fixture_print_lines', 'i32(i32)', [count]);
+            prk.expectTrue(result.ok);
+            prk.expectEqual(result.status, 'ok');
+            prk.expectEqual(result.value, 42);
+        }
+    });
+
+    prk.addTest('self.native_fixture_js.long_stdout_then_crash_is_still_crash', () => {
+        const result = call('fixture_print_lines_then_crash', 'i32(i32)', [300]);
+        prk.expectFalse(result.ok);
+        prk.expectEqual(result.status, 'crash');
+    });
+
     prk.addTest('self.native_fixture_js.rejected_arguments_release_converted_strings', () => {
         // Distinct strings exceed the default 64 MiB budget if conversions leak.
         for (let index = 0; index < 1200; ++index) {

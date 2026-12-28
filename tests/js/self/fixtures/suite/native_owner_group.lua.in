@@ -1,0 +1,2 @@
+-- Used by native_owner.json.
+prk.add_native_group{library = "${library}", export = "heartbeat_group", cases = {"beats"}, timeout_ms = 60000}

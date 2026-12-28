@@ -1,44 +1,52 @@
--- Self-hosted (#55): native library fixtures from Lua (#136). The script builds the fixture shared library with
--- prk.compile, then calls its declared C exports with prk.call_native. Editing the assertions below rebuilds neither
--- the runner nor the fixture's callers: there is no per-suite executable. Skips when no C compiler is on PATH.
+-- Self-hosted (#55): native library fixtures from Lua (#136).
+-- A shared library is compiled once and called through the isolated fixture runner without relinking
+-- the runner nor the fixture's callers: there is no per-suite executable. Required cases fail if a compiler is missing.
 
 local fixture_source = "${native_fixture_source}"
 
-local probe = prk.compile{sources = fixture_source, output = "./prk_native_fixture_probe", kind = "shared_library"}
-if probe.outcome == "failed to start" then
-    prk.add_test("self.native_fixture.compiler_available", function() prk.skip_test(tostring(probe.error)) end)
-    return
+-- Build on the first C case, after registration. Failed prerequisites fail every required
+-- C case explicitly; the C++ case builds independently.
+local probe, library
+local function add_c(name, body)
+    prk.add_test(name, function()
+        if probe == nil then
+            probe = prk.compile{sources = fixture_source, output = "./prk_native_fixture_probe", kind = "shared_library"}
+        end
+        prk.expect_exit_code(probe, 0)
+        library = probe.output
+        prk.expect_true(prk.is_file_present(library))
+        body()
+    end)
 end
-local library = probe.output
 
-local function call(export, signature, args, timeout_ms)
-    return prk.call_native{library = library, export = export, signature = signature, args = args,
+local function call(export_name, signature, args, timeout_ms)
+    return prk.call_native{library = library, export = export_name, signature = signature, args = args,
                            timeout_ms = timeout_ms}
 end
 
-prk.add_test("self.native_fixture.library_builds", function()
+add_c("self.native_fixture.library_builds", function()
     prk.expect_exit_code(probe, 0)
     prk.expect_true(prk.is_file_present(library))
 end)
 
-prk.add_test("self.native_fixture.numeric_result", function()
+add_c("self.native_fixture.numeric_result", function()
     local result = call("fixture_add", "i32(i32, i32)", {2, 3})
     prk.expect_equal(result.status, "ok")
     prk.expect_true(result.ok)
     prk.expect_equal(result.value, 5)
-    local product = call("fixture_multiply", "f64(f64, f64)", {1.5, 4})
+    local product = call("fixture_multiply", "f64(f64, f64)", {1.5, 4.0})
     prk.expect_equal(product.status, "ok")
     prk.expect_near(product.value, 6.0, 1e-12)
 end)
 
-prk.add_test("self.native_fixture.status_and_changed_state", function()
+add_c("self.native_fixture.status_and_changed_state", function()
     local result = call("fixture_scale_state", "i32(i32, inout_bytes)", {3, "\1\2\3"})
     prk.expect_equal(result.status, "ok")
     prk.expect_equal(result.value, 0)
     prk.expect_equal(result.output, "\3\6\9")
 end)
 
-prk.add_test("self.native_fixture.rejected_input_did_not_modify_state", function()
+add_c("self.native_fixture.rejected_input_did_not_modify_state", function()
     local before = "\1\2\3"
     local result = call("fixture_scale_state", "i32(i32, inout_bytes)", {-1, before})
     prk.expect_equal(result.status, "ok")
@@ -46,7 +54,7 @@ prk.add_test("self.native_fixture.rejected_input_did_not_modify_state", function
     prk.expect_equal(result.output, before)
 end)
 
-prk.add_test("self.native_fixture.bounded_output_buffer", function()
+add_c("self.native_fixture.bounded_output_buffer", function()
     -- One buffer parameter per signature: the caller passes the bytes to transform as inout_bytes.
     local result = call("fixture_uppercase_in_place", "i32(inout_bytes)", {"Hello, fixture"})
     prk.expect_equal(result.status, "ok")
@@ -57,13 +65,13 @@ prk.add_test("self.native_fixture.bounded_output_buffer", function()
     prk.expect_equal(filled.output, "ABCD")
 end)
 
-prk.add_test("self.native_fixture.fixture_output_does_not_break_protocol", function()
+add_c("self.native_fixture.fixture_output_does_not_break_protocol", function()
     local result = call("fixture_print_and_add", "i32(i32, i32)", {20, 22})
     prk.expect_equal(result.status, "ok")
     prk.expect_equal(result.value, 42)
 end)
 
-prk.add_test("self.native_fixture.long_stdout_does_not_break_protocol", function()
+add_c("self.native_fixture.long_stdout_does_not_break_protocol", function()
     for _, count in ipairs({0, 4, 254, 255, 256, 300}) do
         local result = call("fixture_print_lines", "i32(i32)", {count})
         prk.expect_true(result.ok)
@@ -72,26 +80,26 @@ prk.add_test("self.native_fixture.long_stdout_does_not_break_protocol", function
     end
 end)
 
-prk.add_test("self.native_fixture.long_stdout_then_crash_is_still_crash", function()
+add_c("self.native_fixture.long_stdout_then_crash_is_still_crash", function()
     local result = call("fixture_print_lines_then_crash", "i32(i32)", {300})
     prk.expect_false(result.ok)
     prk.expect_equal(result.status, "crash")
 end)
 
-prk.add_test("self.native_fixture.missing_fixture_is_distinct", function()
+add_c("self.native_fixture.missing_fixture_is_distinct", function()
     local result = prk.call_native{library = "./no_such_fixture_library.so", export = "fixture_add",
                                    signature = "i32(i32, i32)", args = {1, 2}}
     prk.expect_false(result.ok)
     prk.expect_equal(result.status, "missing_fixture")
 end)
 
-prk.add_test("self.native_fixture.missing_export_is_distinct", function()
+add_c("self.native_fixture.missing_export_is_distinct", function()
     local result = call("fixture_no_such_export", "i32()", {})
     prk.expect_false(result.ok)
     prk.expect_equal(result.status, "missing_export")
 end)
 
-prk.add_test("self.native_fixture.unsupported_signature_is_distinct", function()
+add_c("self.native_fixture.unsupported_signature_is_distinct", function()
     prk.expect_equal(call("fixture_add", "i64(i32, i32)", {1, 2}).status, "unsupported_signature")
     prk.expect_equal(call("fixture_add", "i32(i32)", {1, 2}).status, "argument_mismatch")
     prk.expect_equal(call("fixture_add", "i32(bytes, bytes)", {"a", "b"}).status, "unsupported_signature")
@@ -99,26 +107,69 @@ prk.add_test("self.native_fixture.unsupported_signature_is_distinct", function()
                                      args = {"x"}}.status, "invalid_fixture_path")
 end)
 
-prk.add_test("self.native_fixture.timeout_is_distinct", function()
+add_c("self.native_fixture.timeout_is_distinct", function()
     local result = call("fixture_hang", "i32()", {}, 500)
     prk.expect_false(result.ok)
     prk.expect_equal(result.status, "timeout")
 end)
 
-prk.add_test("self.native_fixture.crash_is_distinct_and_run_continues", function()
+add_c("self.native_fixture.crash_is_distinct_and_run_continues", function()
     local result = call("fixture_crash", "i32()", {})
     prk.expect_false(result.ok)
     prk.expect_equal(result.status, "crash")
 end)
 
-prk.add_test("self.native_fixture.fake_success_then_crash", function()
+add_c("self.native_fixture.fake_success_then_crash", function()
     local result = call("fixture_fake_success_then_crash", "i32()", {})
     prk.expect_false(result.ok)
     prk.expect_equal(result.status, "crash")
 end)
 
-prk.add_test("self.native_fixture.calls_still_work_after_crash", function()
+add_c("self.native_fixture.calls_still_work_after_crash", function()
     local result = call("fixture_add", "i32(i32, i32)", {40, 2})
     prk.expect_equal(result.status, "ok")
     prk.expect_equal(result.value, 42)
+end)
+
+prk.add_test("self.native_fixture.cpp_extern_c_exports", function()
+    -- Derive the C++ fixture beside the C fixture so prk.tests.json does not need a new variable.
+    local cpp_source = fixture_source:gsub("fixture_library%.c$", "fixture_library_cpp.cpp")
+    prk.expect_true(cpp_source ~= fixture_source)
+    local cpp_probe = prk.compile{sources = cpp_source, output = "./prk_native_fixture_cpp_probe",
+                                  kind = "shared_library", language = "c++"}
+    prk.expect_exit_code(cpp_probe, 0)
+    local cpp_library = cpp_probe.output
+    prk.expect_true(prk.is_file_present(cpp_library))
+    local sum = prk.call_native{library = cpp_library, export = "fixture_cpp_add",
+                                signature = "i32(i32, i32)", args = {20, 22}}
+    prk.expect_equal(sum.status, "ok")
+    prk.expect_equal(sum.value, 42)
+    local max = prk.call_native{library = cpp_library, export = "fixture_cpp_add",
+                                signature = "i32(i32, i32)", args = {2147483647, 1}}
+    prk.expect_equal(max.status, "ok")
+    prk.expect_equal(max.value, 2147483647)
+    local min = prk.call_native{library = cpp_library, export = "fixture_cpp_add",
+                                signature = "i32(i32, i32)", args = {-2147483648, -1}}
+    prk.expect_equal(min.status, "ok")
+    prk.expect_equal(min.value, -2147483648)
+    local before = "\1\2\3"
+    local changed = prk.call_native{library = cpp_library, export = "fixture_cpp_scale_state",
+                                    signature = "i32(i32, inout_bytes)", args = {3, before}}
+    prk.expect_equal(changed.status, "ok")
+    prk.expect_equal(changed.value, 0)
+    prk.expect_equal(changed.output, "\3\6\9")
+    local large = prk.call_native{library = cpp_library, export = "fixture_cpp_scale_state",
+                                  signature = "i32(i32, inout_bytes)", args = {2147483646, "dp"}}
+    prk.expect_equal(large.status, "ok")
+    prk.expect_equal(large.value, 0)
+    prk.expect_equal(large.output, "8 ")
+    local rejected = prk.call_native{library = cpp_library, export = "fixture_cpp_scale_state",
+                                     signature = "i32(i32, inout_bytes)", args = {-1, before}}
+    prk.expect_equal(rejected.status, "ok")
+    prk.expect_equal(rejected.value, 1)
+    prk.expect_equal(rejected.output, before)
+    local mangled = prk.call_native{library = cpp_library, export = "fixture_cpp_mangled_add",
+                                    signature = "i32(i32, i32)", args = {1, 2}}
+    prk.expect_false(mangled.ok)
+    prk.expect_equal(mangled.status, "missing_export")
 end)

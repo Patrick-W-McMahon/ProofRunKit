@@ -1,0 +1,33 @@
+// Self-hosted: `prk test` stops an entry that runs out of time, and the isolated native process of that entry must end
+// too. The native code writes to beat.txt ten times a second while it lives. Required compiler failure is a failure.
+
+function wait(milliseconds) {
+    const end = prk.readClockMs() + milliseconds;
+    while (prk.readClockMs() < end) { /* Scripts cannot sleep. */ }
+}
+
+prk.addTest('js.native_owner.entry_timeout_ends_the_native_process', () => {
+    const build = prk.compile({sources: '${native_heartbeat_source}', output: './prk_heartbeat', kind: 'shared_library',
+                               includes: '${config_dir}/include'});
+    prk.expectExitCode(build, 0);
+    prk.expectTrue(prk.isFilePresent(build.output));
+    const result = prk.runProcess({
+        program: '${prk_under_test}',
+        args: ['test', '--json', '--config', '${self_fixtures}/suite/native_owner.json',
+               '--var', 'work_dir=${work_dir}/native-owner/suite',
+               '--var', 'library=${work_dir}/native-owner/' + build.output.replace('./', '')],
+        env: {PRK_OFFLINE: '1'}, timeoutMs: 60000});
+    prk.expectExitCode(result, 1);
+    const entries = ['single_js', 'group_js', 'single_lua', 'group_lua'];
+    const tests = JSON.parse(result.stdout).tests;
+    prk.expectDeepEqual(tests.slice(0, 4).map((test) => [test.name, test.outcome, test.message]),
+                        entries.map((name) => [name, 'failed', 'timed out']));
+    prk.expectTrue(tests.length > 4 && tests.slice(4).every((test) => test.outcome === 'passed'),
+                   'the entry after them still runs');
+    wait(1000); // The runner looks for its parent every 100 ms.
+    const read = () => entries.map((name) => prk.readTextFile('./suite/' + name + '/beat.txt').length);
+    const before = read();
+    wait(1000);
+    prk.expectTrue(before.every((length) => length > 0), 'every native call was running: ' + before);
+    prk.expectDeepEqual(read(), before, 'a native process outlived its entry');
+}, {timeoutMs: 90000});

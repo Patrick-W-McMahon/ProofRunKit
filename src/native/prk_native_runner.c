@@ -50,12 +50,28 @@ static char* prk_read_native_standard_input(void) {
     return buffer;
 }
 
+#if !defined(_WIN32)
+/** @brief Reports that no fixture was started: without the watch, a hanging one could outlive its parent. */
+static int prk_refuse_unwatched_fixture(void) {
+    PrkNativeCallResult result;
+    memset(&result, 0, sizeof result);
+    result.status = PRK_NATIVE_RUNNER_FAILED;
+    snprintf(result.message, sizeof result.message, "isolated fixture runner could not watch its parent process");
+    prk_write_native_response(stdout, &result);
+    return 0;
+}
+#endif
+
 int prk_run_native_fixture_runner(void) {
 #if defined(_WIN32)
     /* No crash dialogs: a crashing fixture must end the runner promptly so the parent can report it. */
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+#else
+    if (!prk_start_native_parent_watch()) {
+        return prk_refuse_unwatched_fixture();
+    }
 #endif
     char* const text = prk_read_native_standard_input();
     PrkNativeCallResult result;

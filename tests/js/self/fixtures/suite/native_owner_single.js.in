@@ -1,0 +1,4 @@
+// Used by native_owner.json.
+prk.addTest('hangs', () => {
+    prk.callNative({library: '${library}', export: 'heartbeat', signature: 'i32()', args: [], timeoutMs: 60000});
+}, {timeoutMs: 60000});

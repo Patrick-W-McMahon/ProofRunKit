@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "description": "Fixture for tests/js/self/native_owner_test.js.in: entries that run out of time while a native call hangs. The calls themselves have a much longer limit.",
+  "tests": [
+    { "name": "single_js", "run": "native_owner_single.js.in", "template": true, "timeout_ms": 1500, "cwd": "${work_dir}/single_js", "make_dirs": "${work_dir}/single_js" },
+    { "name": "group_js", "run": "native_owner_group.js.in", "template": true, "timeout_ms": 1500, "cwd": "${work_dir}/group_js", "make_dirs": "${work_dir}/group_js" },
+    { "name": "single_lua", "run": "native_owner_single.lua.in", "template": true, "timeout_ms": 1500, "cwd": "${work_dir}/single_lua", "make_dirs": "${work_dir}/single_lua" },
+    { "name": "group_lua", "run": "native_owner_group.lua.in", "template": true, "timeout_ms": 1500, "cwd": "${work_dir}/group_lua", "make_dirs": "${work_dir}/group_lua" },
+    { "name": "last", "run": "pass_fixture.js" }
+  ]
+}

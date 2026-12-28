@@ -1,0 +1,2 @@
+// Used by native_owner.json.
+prk.addNativeGroup({library: '${library}', export: 'heartbeat_group', cases: ['beats'], timeoutMs: 60000});

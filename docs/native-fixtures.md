@@ -185,10 +185,11 @@ something interrupts a group:
   starts the group. When no test gets past its hooks, the group never starts.
 - A script runs its tests once, and the group keeps its result for that run. Another `prk` process, such as another
   entry of `prk test`, never shares it.
-- There is no way to cancel single cases, and `prk` has no cancel command. When `prk` itself is stopped (Ctrl+C, or an
-  entry of `prk test` that runs out of time), its unfinished tests have no result. Windows then ends the isolated
-  process too. On Linux and macOS a case that hangs can stay behind, as with a single call. Give the group a shorter
-  limit than its entry, so that `prk` stops it in time.
+- There is no way to cancel single cases, and `prk` has no cancel command. When the direct `prk run` process or a
+  timed-out suite entry ends, its unfinished tests have no result. Its isolated native runner is owned by that entry;
+  see [the limitations](#trust-boundary-and-limitations). Stopping the outer `prk test` with Ctrl+C does not promise
+  prompt termination of an entry in a separate process group. Give the group a shorter limit than its entry to get
+  a result for each of its tests.
 
 ## Trust boundary and limitations
 
@@ -207,6 +208,14 @@ something interrupts a group:
   error is not shown. More than about 250 lines on standard output make the call fail as `crash`; for a group, the
   lines of all its cases count together.
 - A receipt shows that the group ran to its end. It does not protect against a fixture that forges one.
+- Windows uses its existing job object. The POSIX isolated runner watches its direct parent and the parent's
+  response pipe; loss of either ends the runner and, only when it originally led a dedicated group, that group.
+  A runner that inherited someone else's group ends only itself. The watcher checks about every 100 ms when
+  scheduled; if supervision cannot start, no fixture runs. This is not an outer-suite Ctrl+C guarantee. Linux
+  needs a matched native gate for this revision; macOS is unverified. Descendants that move to other groups or
+  sessions, a fixture that closes the private watcher descriptor, and a fixture that replaces itself with `exec`
+  are outside the trust boundary. Other subprocess APIs are unchanged. A fixture runs next to one sleeping
+  thread with signals blocked.
 - Loading a library runs its initialization code (for example `DllMain` or constructors). A crash there is
   reported as `crash`.
 - The Windows x64 code paths (LoadLibraryExW, GetProcAddress) were verified with real C and C++ fixtures on

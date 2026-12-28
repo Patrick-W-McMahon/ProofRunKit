@@ -64,4 +64,22 @@ const char* prk_read_native_group_receipt(const char* text, size_t length, const
                                           size_t case_count, PrkNativeGroupCaseResult* out_cases,
                                           size_t* out_listed_count);
 
+#if !defined(_WIN32)
+#include <sys/types.h>
+/** @brief Pure supervision decision; never signals or performs IO. */
+typedef enum PrkNativeWatchObservation {
+    PRK_NATIVE_WATCH_ALIVE,
+    PRK_NATIVE_WATCH_GONE,
+    PRK_NATIVE_WATCH_UNAVAILABLE
+} PrkNativeWatchObservation;
+PrkNativeWatchObservation prk_native_watch_observation(int poll_result, short revents, int parent_same);
+/** @brief Explicit owned group signal target, or zero (no group signal). Never returns -1. */
+pid_t prk_native_own_group_target(pid_t self, pid_t group);
+/**
+ * @brief Establish one watcher for the launcher-owned pipe and direct parent before any fixture runs.
+ * @return 1 when watched, 0 when unavailable; does not return when the original response reader is already gone.
+ */
+int prk_start_native_parent_watch(void);
+#endif
+
 #endif /* PROOFRUNKIT_PRK_NATIVE_INTERNAL_H */

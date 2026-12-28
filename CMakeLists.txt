@@ -66,6 +66,10 @@ add_library(prk_native STATIC
     src/native/prk_native_runner.c)
 target_include_directories(prk_native PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/native")
 target_link_libraries(prk_native PUBLIC prk_core prk_process PRIVATE ${CMAKE_DL_LIBS})
+if(NOT WIN32) # The runner ends with its parent; on Windows a job object does that.
+    target_sources(prk_native PRIVATE src/native/prk_native_parent_watch.c)
+    target_link_libraries(prk_native PRIVATE Threads::Threads)
+endif()
 prk_apply_project_warnings(prk_native)
 
 # ------------------------------------------------------------- language drivers (#14 ...)

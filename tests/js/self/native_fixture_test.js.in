@@ -1,39 +1,48 @@
 // Self-hosted (#55): native library fixtures from JavaScript (#136), twin of tests/lua/self/native_fixture_test.lua.in.
-// Skips when no C compiler is on PATH.
+// Required self-hosted cases remain registered even when a compiler is unavailable.
 
 const fixtureSource = '${native_fixture_source}';
 
-const probe = prk.compile({sources: fixtureSource, output: './prk_native_fixture_js_probe', kind: 'shared_library'});
-if (probe.outcome === 'failed to start') {
-    prk.addTest('self.native_fixture_js.compiler_available', () => prk.skipTest(String(probe.error)));
-} else {
-    const library = probe.output;
+{
+    // Build on the first C case, after registration. Every named C case fails clearly if the
+    // prerequisite is missing or fails; the C++ case has its own independent prerequisite.
+    let probe;
+    let library;
+    const addC = (name, body) => prk.addTest(name, () => {
+        if (probe === undefined) {
+            probe = prk.compile({sources: fixtureSource, output: './prk_native_fixture_js_probe', kind: 'shared_library'});
+        }
+        prk.expectExitCode(probe, 0);
+        library = probe.output;
+        prk.expectTrue(prk.isFilePresent(library));
+        body();
+    });
     const call = (exportName, signature, args, timeoutMs) =>
         prk.callNative({library, export: exportName, signature, args, ...(timeoutMs ? {timeoutMs} : {})});
 
-    prk.addTest('self.native_fixture_js.library_builds', () => {
+    addC('self.native_fixture_js.library_builds', () => {
         prk.expectExitCode(probe, 0);
         prk.expectTrue(prk.isFilePresent(library));
     });
 
-    prk.addTest('self.native_fixture_js.numeric_result', () => {
+    addC('self.native_fixture_js.numeric_result', () => {
         const result = call('fixture_add', 'i32(i32, i32)', [2, 3]);
         prk.expectEqual(result.status, 'ok');
         prk.expectTrue(result.ok);
         prk.expectEqual(result.value, 5);
-        const product = call('fixture_multiply', 'f64(f64, f64)', [1.5, 4]);
+        const product = call('fixture_multiply', 'f64(f64, f64)', [1.5, 4.0]);
         prk.expectEqual(product.status, 'ok');
         prk.expectNear(product.value, 6.0, 1e-12);
     });
 
-    prk.addTest('self.native_fixture_js.status_and_changed_state', () => {
+    addC('self.native_fixture_js.status_and_changed_state', () => {
         const result = call('fixture_scale_state', 'i32(i32, inout_bytes)', [3, '\x01\x02\x03']);
         prk.expectEqual(result.status, 'ok');
         prk.expectEqual(result.value, 0);
         prk.expectEqual(result.output, '\x03\x06\x09');
     });
 
-    prk.addTest('self.native_fixture_js.rejected_input_did_not_modify_state', () => {
+    addC('self.native_fixture_js.rejected_input_did_not_modify_state', () => {
         const before = '\x01\x02\x03';
         const result = call('fixture_scale_state', 'i32(i32, inout_bytes)', [-1, before]);
         prk.expectEqual(result.status, 'ok');
@@ -41,7 +50,7 @@ if (probe.outcome === 'failed to start') {
         prk.expectEqual(result.output, before);
     });
 
-    prk.addTest('self.native_fixture_js.bounded_output_buffer', () => {
+    addC('self.native_fixture_js.bounded_output_buffer', () => {
         // One buffer parameter per signature: the caller passes the bytes to transform as inout_bytes.
         const result = call('fixture_uppercase_in_place', 'i32(inout_bytes)', ['Hello, fixture']);
         prk.expectEqual(result.status, 'ok');
@@ -52,14 +61,14 @@ if (probe.outcome === 'failed to start') {
         prk.expectEqual(filled.output, 'ABCD');
     });
 
-    prk.addTest('self.native_fixture_js.fixture_output_does_not_break_protocol', () => {
+    addC('self.native_fixture_js.fixture_output_does_not_break_protocol', () => {
         const result = call('fixture_print_and_add', 'i32(i32, i32)', [20, 22]);
         prk.expectTrue(result.ok);
         prk.expectEqual(result.status, 'ok');
         prk.expectEqual(result.value, 42);
     });
 
-    prk.addTest('self.native_fixture_js.long_stdout_does_not_break_protocol', () => {
+    addC('self.native_fixture_js.long_stdout_does_not_break_protocol', () => {
         for (const count of [0, 4, 254, 255, 256, 300]) {
             const result = call('fixture_print_lines', 'i32(i32)', [count]);
             prk.expectTrue(result.ok);
@@ -68,13 +77,13 @@ if (probe.outcome === 'failed to start') {
         }
     });
 
-    prk.addTest('self.native_fixture_js.long_stdout_then_crash_is_still_crash', () => {
+    addC('self.native_fixture_js.long_stdout_then_crash_is_still_crash', () => {
         const result = call('fixture_print_lines_then_crash', 'i32(i32)', [300]);
         prk.expectFalse(result.ok);
         prk.expectEqual(result.status, 'crash');
     });
 
-    prk.addTest('self.native_fixture_js.rejected_arguments_release_converted_strings', () => {
+    addC('self.native_fixture_js.rejected_arguments_release_converted_strings', () => {
         // Distinct strings exceed the default 64 MiB budget if conversions leak.
         for (let index = 0; index < 1200; ++index) {
             const text = 'x'.repeat(60000) + index;
@@ -83,7 +92,7 @@ if (probe.outcome === 'failed to start') {
         prk.expectEqual(call('fixture_add', 'i32(i32, i32)', [2, 3]).value, 5);
     });
 
-    prk.addTest('self.native_fixture_js.rejects_nonfinite_and_oversized_numbers', () => {
+    addC('self.native_fixture_js.rejects_nonfinite_and_oversized_numbers', () => {
         for (const value of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
             prk.expectError(() => call('fixture_add', 'i32(i32)', [value]), /integers/);
             prk.expectError(() => prk.callNative({library, export: 'fixture_add', signature: 'i32()', args: [], timeoutMs: value}), /timeoutMs/);
@@ -91,45 +100,91 @@ if (probe.outcome === 'failed to start') {
         prk.expectEqual(call('fixture_add', 'i32(i32, i32)', [2, 3]).value, 5);
     });
 
-    prk.addTest('self.native_fixture_js.missing_fixture_is_distinct', () => {
+    addC('self.native_fixture_js.missing_fixture_is_distinct', () => {
         const result = prk.callNative({library: './no_such_fixture_library.so', export: 'fixture_add',
                                        signature: 'i32(i32, i32)', args: [1, 2]});
         prk.expectFalse(result.ok);
         prk.expectEqual(result.status, 'missing_fixture');
     });
 
-    prk.addTest('self.native_fixture_js.missing_export_is_distinct', () => {
-        prk.expectEqual(call('fixture_no_such_export', 'i32()', []).status, 'missing_export');
+    addC('self.native_fixture_js.missing_export_is_distinct', () => {
+        const result = call('fixture_no_such_export', 'i32()', []);
+        prk.expectFalse(result.ok);
+        prk.expectEqual(result.status, 'missing_export');
     });
 
-    prk.addTest('self.native_fixture_js.unsupported_signature_is_distinct', () => {
+    addC('self.native_fixture_js.unsupported_signature_is_distinct', () => {
         prk.expectEqual(call('fixture_add', 'i64(i32, i32)', [1, 2]).status, 'unsupported_signature');
         prk.expectEqual(call('fixture_add', 'i32(i32)', [1, 2]).status, 'argument_mismatch');
+        prk.expectEqual(call('fixture_add', 'i32(bytes, bytes)', ['a', 'b']).status, 'unsupported_signature');
         prk.expectEqual(prk.callNative({library: 'libc.so.6', export: 'strlen', signature: 'i32(bytes)',
                                         args: ['x']}).status, 'invalid_fixture_path');
     });
 
-    prk.addTest('self.native_fixture_js.timeout_is_distinct', () => {
+    addC('self.native_fixture_js.timeout_is_distinct', () => {
         const result = call('fixture_hang', 'i32()', [], 500);
         prk.expectFalse(result.ok);
         prk.expectEqual(result.status, 'timeout');
     });
 
-    prk.addTest('self.native_fixture_js.crash_is_distinct_and_run_continues', () => {
+    addC('self.native_fixture_js.crash_is_distinct_and_run_continues', () => {
         const result = call('fixture_crash', 'i32()', []);
         prk.expectFalse(result.ok);
         prk.expectEqual(result.status, 'crash');
     });
 
-    prk.addTest('self.native_fixture_js.fake_success_then_crash', () => {
+    addC('self.native_fixture_js.fake_success_then_crash', () => {
         const result = call('fixture_fake_success_then_crash', 'i32()', []);
         prk.expectFalse(result.ok);
         prk.expectEqual(result.status, 'crash');
     });
 
-    prk.addTest('self.native_fixture_js.calls_still_work_after_crash', () => {
+    addC('self.native_fixture_js.calls_still_work_after_crash', () => {
         const result = call('fixture_add', 'i32(i32, i32)', [40, 2]);
         prk.expectEqual(result.status, 'ok');
         prk.expectEqual(result.value, 42);
+    });
+
+    prk.addTest('self.native_fixture_js.cpp_extern_c_exports', () => {
+        // Derive the C++ fixture beside the C fixture so prk.tests.json does not need a new variable.
+        const cppSource = fixtureSource.replace(/fixture_library\.c$/, 'fixture_library_cpp.cpp');
+        prk.expectTrue(cppSource !== fixtureSource);
+        const cppProbe = prk.compile({sources: cppSource, output: './prk_native_fixture_js_cpp_probe',
+                                      kind: 'shared_library', language: 'c++'});
+        prk.expectExitCode(cppProbe, 0);
+        const cppLibrary = cppProbe.output;
+        prk.expectTrue(prk.isFilePresent(cppLibrary));
+        const sum = prk.callNative({library: cppLibrary, export: 'fixture_cpp_add',
+                                    signature: 'i32(i32, i32)', args: [20, 22]});
+        prk.expectEqual(sum.status, 'ok');
+        prk.expectEqual(sum.value, 42);
+        const max = prk.callNative({library: cppLibrary, export: 'fixture_cpp_add',
+                                    signature: 'i32(i32, i32)', args: [2147483647, 1]});
+        prk.expectEqual(max.status, 'ok');
+        prk.expectEqual(max.value, 2147483647);
+        const min = prk.callNative({library: cppLibrary, export: 'fixture_cpp_add',
+                                    signature: 'i32(i32, i32)', args: [-2147483648, -1]});
+        prk.expectEqual(min.status, 'ok');
+        prk.expectEqual(min.value, -2147483648);
+        const before = '\x01\x02\x03';
+        const changed = prk.callNative({library: cppLibrary, export: 'fixture_cpp_scale_state',
+                                        signature: 'i32(i32, inout_bytes)', args: [3, before]});
+        prk.expectEqual(changed.status, 'ok');
+        prk.expectEqual(changed.value, 0);
+        prk.expectEqual(changed.output, '\x03\x06\x09');
+        const large = prk.callNative({library: cppLibrary, export: 'fixture_cpp_scale_state',
+                                      signature: 'i32(i32, inout_bytes)', args: [2147483646, 'dp']});
+        prk.expectEqual(large.status, 'ok');
+        prk.expectEqual(large.value, 0);
+        prk.expectEqual(large.output, '8 ');
+        const rejected = prk.callNative({library: cppLibrary, export: 'fixture_cpp_scale_state',
+                                         signature: 'i32(i32, inout_bytes)', args: [-1, before]});
+        prk.expectEqual(rejected.status, 'ok');
+        prk.expectEqual(rejected.value, 1);
+        prk.expectEqual(rejected.output, before);
+        const mangled = prk.callNative({library: cppLibrary, export: 'fixture_cpp_mangled_add',
+                                        signature: 'i32(i32, i32)', args: [1, 2]});
+        prk.expectFalse(mangled.ok);
+        prk.expectEqual(mangled.status, 'missing_export');
     });
 }

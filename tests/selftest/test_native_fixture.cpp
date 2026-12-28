@@ -10,6 +10,19 @@
 #include "proofrunkit/prk_native_fixture.h"
 #include "selftest_support.hpp"
 
+#if !defined(_WIN32)
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <poll.h>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+extern "C" {
+#include "../../src/native/prk_native_internal.h"
+}
+#endif
+
 /* Protocol functions are internal to src/native; declare the one tested here. */
 extern "C" {
 int prk_parse_native_response(const char* text, size_t length, PrkNativeCallResult* out_result);
@@ -218,6 +231,153 @@ void test_parses_response_after_long_fixture_stdout(PrkTestContext* context, voi
     prk_release_native_call_result(&empty_result);
 }
 
+
+#if !defined(_WIN32)
+// Synthetic observations only: neither helper performs IO or signals any process.
+void test_parent_watch_policy(PrkTestContext* context, void*) {
+    PRK_EXPECT(prk_native_watch_observation(0, 0, 1) == PRK_NATIVE_WATCH_ALIVE);
+    PRK_EXPECT(prk_native_watch_observation(0, 0, 0) == PRK_NATIVE_WATCH_GONE);
+    PRK_EXPECT(prk_native_watch_observation(1, POLLERR, 1) == PRK_NATIVE_WATCH_GONE);
+    PRK_EXPECT(prk_native_watch_observation(1, POLLHUP, 1) == PRK_NATIVE_WATCH_GONE);
+    PRK_EXPECT(prk_native_watch_observation(1, POLLNVAL, 1) == PRK_NATIVE_WATCH_UNAVAILABLE);
+    PRK_EXPECT(prk_native_watch_observation(-1, 0, 1) == PRK_NATIVE_WATCH_UNAVAILABLE);
+    PRK_EXPECT(prk_native_watch_observation(1, POLLOUT, 1) == PRK_NATIVE_WATCH_UNAVAILABLE);
+    PRK_EXPECT(prk_native_own_group_target(42, 42) == -42);
+    PRK_EXPECT(prk_native_own_group_target(42, 17) == 0);
+    PRK_EXPECT(prk_native_own_group_target(1, 1) == 0);
+    PRK_EXPECT(prk_native_own_group_target(0, 0) == 0);
+}
+
+// The only cleanup signal in this harness is to a direct child we created and have not reaped.
+// It never enumerates processes or signals a group. Children have their own alarm as a final bound.
+bool wait_for_owned_child(pid_t child, int& status, int seconds = 3) {
+    if (child <= 0) return false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    do {
+        const pid_t result = waitpid(child, &status, WNOHANG);
+        if (result == child) return true;
+        if (result < 0 && errno != EINTR) return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    } while (std::chrono::steady_clock::now() < deadline);
+    // Recheck that the direct child remains unreaped immediately before signalling.
+    pid_t result;
+    do { result = waitpid(child, &status, WNOHANG); } while (result < 0 && errno == EINTR);
+    if (result == 0) {
+        (void)kill(child, SIGKILL);
+        do { result = waitpid(child, &status, 0); } while (result < 0 && errno == EINTR);
+    }
+    return false;
+}
+
+bool was_stopped_by_watch(int status) {
+    return (WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL) ||
+           (WIFEXITED(status) && WEXITSTATUS(status) == 125);
+}
+
+void test_parent_watch_refuses_unavailable_or_gone(PrkTestContext* context, void*) {
+    // Real isolated child with no stdout: startup must refuse before a fixture could execute.
+    pid_t child = fork();
+    if (child == 0) {
+        alarm(5);
+        if (setpgid(0, 0) != 0) _exit(2);
+        (void)close(STDOUT_FILENO);
+        _exit(prk_start_native_parent_watch() == 0 ? 0 : 3);
+    }
+    int status = 0;
+    PRK_EXPECT(wait_for_owned_child(child, status) && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+    // The response pipe has no reader before fork. Startup must terminate, not return into fixture code.
+    int output[2];
+    if (pipe(output) != 0) {
+        prk_fail_test(context, "could not create owned startup test pipe");
+        return;
+    }
+    (void)close(output[0]);
+    child = fork();
+    if (child == 0) {
+        alarm(5);
+        if (setpgid(0, 0) != 0 || dup2(output[1], STDOUT_FILENO) < 0) _exit(2);
+        if (output[1] != STDOUT_FILENO) (void)close(output[1]);
+        (void)prk_start_native_parent_watch();
+        _exit(3);
+    }
+    (void)close(output[1]);
+    status = 0;
+    PRK_EXPECT(wait_for_owned_child(child, status) && was_stopped_by_watch(status));
+}
+
+// A live response pipe has an exact owner. A forked descendant retains the ready pipe until the
+// original runner group ends; EOF is a bounded process-owned proof, not a system process scan.
+bool run_live_watch_probe(bool own_group) {
+    int output[2];
+    int ready[2];
+    if (pipe(output) != 0) return false;
+    if (pipe(ready) != 0) {
+        (void)close(output[0]); (void)close(output[1]);
+        return false;
+    }
+    const pid_t child = fork();
+    if (child == 0) {
+        alarm(5);
+        if (own_group && setpgid(0, 0) != 0) _exit(2);
+        (void)close(output[0]); (void)close(ready[0]);
+        if (dup2(output[1], STDOUT_FILENO) < 0) _exit(2);
+        if (output[1] != STDOUT_FILENO) (void)close(output[1]);
+        if (own_group) {
+            // Fork before starting the watcher thread. Descendant performs no fixture code and
+            // has its own five-second lifetime bound if an intentionally broken watcher leaves it.
+            const pid_t descendant = fork();
+            if (descendant < 0) _exit(2);
+            if (descendant == 0) {
+                alarm(5);
+                (void)close(STDOUT_FILENO);
+                for (;;) pause();
+            }
+        }
+        if (!prk_start_native_parent_watch()) _exit(3);
+        // Deliberately close stdout; the private duplicate must supervise the same response pipe.
+        (void)close(STDOUT_FILENO);
+        const char token = 'R';
+        if (write(ready[1], &token, 1) != 1) _exit(4);
+        (void)close(ready[1]);
+        for (;;) pause();
+    }
+    (void)close(output[1]); (void)close(ready[1]);
+    if (child <= 0) {
+        (void)close(output[0]); (void)close(ready[0]);
+        return false;
+    }
+    struct pollfd ready_poll{ready[0], POLLIN, 0};
+    char token = 0;
+    const bool started = poll(&ready_poll, 1, 1500) > 0 && read(ready[0], &token, 1) == 1 && token == 'R';
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    int status = 0;
+    pid_t alive;
+    do { alive = waitpid(child, &status, WNOHANG); } while (alive < 0 && errno == EINTR);
+    // Reader remains live until this point; closing it simulates loss of direct supervision.
+    (void)close(output[0]);
+    const bool stopped = alive == 0 && wait_for_owned_child(child, status, 2) && was_stopped_by_watch(status);
+    ready_poll.revents = 0;
+    const bool all_writers_gone = poll(&ready_poll, 1, 500) > 0 && read(ready[0], &token, 1) == 0;
+    (void)close(ready[0]);
+    return started && stopped && all_writers_gone;
+}
+
+void test_parent_watch_owned_scope(PrkTestContext* context, void*) {
+    PRK_EXPECT(run_live_watch_probe(true));
+    // A dedicated synthetic supervisor group keeps this check isolated even if a regression
+    // accidentally signals the inherited group. The watched child must not kill its supervisor.
+    const pid_t supervisor = fork();
+    if (supervisor == 0) {
+        alarm(6);
+        if (setpgid(0, 0) != 0) _exit(2);
+        _exit(run_live_watch_probe(false) ? 0 : 3);
+    }
+    int status = 0;
+    PRK_EXPECT(wait_for_owned_child(supervisor, status, 7) && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+}
+#endif
+
 }  // namespace
 
 PrkStatus register_native_fixture_tests(PrkRegistry& registry) {
@@ -231,6 +391,11 @@ PrkStatus register_native_fixture_tests(PrkRegistry& registry) {
         {"native_fixture.round_trips_protocol_response", &test_round_trips_protocol_response, nullptr},
         {"native_fixture.parses_response_after_long_fixture_stdout", &test_parses_response_after_long_fixture_stdout,
          nullptr},
+#if !defined(_WIN32)
+        {"native_fixture.parent_watch_policy", &test_parent_watch_policy, nullptr},
+        {"native_fixture.parent_watch_refuses_unavailable_or_gone", &test_parent_watch_refuses_unavailable_or_gone, nullptr},
+        {"native_fixture.parent_watch_owned_scope", &test_parent_watch_owned_scope, nullptr},
+#endif
     };
     return register_test_cases(registry, test_cases);
 }

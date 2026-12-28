@@ -46,6 +46,7 @@ hooks, selection, and execution order are the same engine-neutral code, so both 
 | `prk.failTest(message)` / `prk.skipTest(reason)` | Throw a `prk.AssertionError` / `prk.Skip`. |
 | `prk.readClockMs()`, `prk.measureElapsedMs(fn, ...args)` | Monotonic clock in milliseconds. |
 | `prk.isFilePresent(path)`, `prk.readTextFile(path)` | Read-only, relative paths inside the working directory. |
+| `prk.listFiles(path [, {recursive, pattern, includeDirectories}])`, `prk.glob(pattern [, {includeDirectories}])` | Sorted, forward-slash normalized relative paths under the working directory (`*`, `?`, `**`; bounded to depth 64 and 16,384 entries; skips symlinks). |
 | `prk.sha256(text)`, `prk.sha256File(path)` | Lowercase SHA-256 of UTF-8 string bytes or file bytes. File hashing streams through the host and follows the same path policy. |
 | `prk.expectFilesEqual(a, b)`, `prk.expectMatchesGolden(text, path)` | Compare file bytes or UTF-8 text against a file; failures show the first differing line and zero-based byte offset. The first file in a file-to-file comparison must fit within the remaining script memory limit. |
 | `prk.runProcess({program, args, cwd, env, inheritEnv, stdin, timeoutMs, outputLimit})` | Starts a program (no shell) and returns `{ok, outcome, exitCode, signal, stdout, stderr, stdoutTruncated, stderrTruncated, elapsedMs, error}`. Same rules as `prk.run_process` in [lua-tests.md](lua-tests.md#processes): a missing program or a timeout is returned, not thrown, and the timeout never outlasts the test. |

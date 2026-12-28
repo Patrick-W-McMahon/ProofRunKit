@@ -8,12 +8,14 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "cpp/reporters.hpp"
+#include "cpp/script_host.hpp"
 #include "proofrunkit/prk_lua.h"
 #include "selftest_support.hpp"
 
@@ -92,6 +94,56 @@ inline PrkFileAccessStatus read_fake_file(void* host_state, const char* path, Pr
     return status;
 }
 
+inline PrkFileAccessStatus list_fake_directory(void* host_state, const char* path,
+                                               const PrkDirectoryListOptions* options,
+                                               PrkReceiveDirectoryEntry receive_entry, void* sink) {
+    if (path == nullptr || !is_script_data_path_allowed(path) || std::string_view(path).starts_with("secret/") ||
+        std::string_view(path) == "secret") {
+        return PRK_FILE_ACCESS_DENIED;
+    }
+    const PrkDirectoryListOptions effective = options != nullptr ? *options : PrkDirectoryListOptions{0, 0};
+    const std::string prefix = normalize_script_directory_prefix(path);
+    const std::string prefix_slash = prefix.empty() ? std::string{} : prefix + "/";
+    std::set<std::string> entries;
+    bool found_dir = prefix.empty();
+    for (const auto& [file_path, _] : find_run(host_state).files) {
+        if (file_path.starts_with("secret/")) {
+            continue;
+        }
+        if (!prefix_slash.empty() && !file_path.starts_with(prefix_slash)) {
+            continue;
+        }
+        found_dir = true;
+        const std::string_view relative = std::string_view(file_path).substr(prefix_slash.size());
+        const std::size_t slash = relative.find('/');
+        if (slash == std::string_view::npos) {
+            entries.insert(file_path);
+        } else {
+            if (effective.include_directories != 0) {
+                entries.insert(prefix_slash + std::string(relative.substr(0, slash)));
+            }
+            if (effective.is_recursive != 0) {
+                entries.insert(file_path);
+                if (effective.include_directories != 0) {
+                    std::size_t pos = slash;
+                    while ((pos = relative.find('/', pos + 1)) != std::string_view::npos) {
+                        entries.insert(prefix_slash + std::string(relative.substr(0, pos)));
+                    }
+                }
+            }
+        }
+    }
+    if (!found_dir) {
+        return PRK_FILE_ACCESS_NOT_FOUND;
+    }
+    for (const std::string& entry : entries) {
+        if (receive_entry(sink, entry.data(), entry.size()) == 0) {
+            break;
+        }
+    }
+    return PRK_FILE_ACCESS_OK;
+}
+
 inline void record_test_finished(void* state, const PrkTestResult* result) {
     static_cast<std::vector<RecordedTestResult>*>(state)->push_back(record_test_result(*result));
 }
@@ -104,7 +156,8 @@ inline PrkScriptHost make_fake_host(FakeScriptHostState& state) {
                          &read_fake_file,
                          static_cast<FakeScriptHostState*>(&state),
                          state.process_runner,
-                         nullptr};
+                         nullptr,
+                         &list_fake_directory};
 }
 
 }  // namespace fixture_detail

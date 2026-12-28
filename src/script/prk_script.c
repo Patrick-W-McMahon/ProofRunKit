@@ -14,6 +14,8 @@ const char* prk_get_file_access_status_name(PrkFileAccessStatus status) {
             return "access denied";
         case PRK_FILE_ACCESS_READ_ERROR:
             return "read error";
+        case PRK_FILE_ACCESS_LIMIT_EXCEEDED:
+            return "entry limit exceeded";
     }
     return "unknown file access status";
 }

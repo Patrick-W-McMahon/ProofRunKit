@@ -24,7 +24,8 @@ add_executable(proofrunkit_selftest
     test_suite_config.cpp
     test_suite_parallel.cpp
     test_suite_runner.cpp
-    test_junit_report.cpp)
+    test_junit_report.cpp
+    test_glob_and_files.cpp)
 target_link_libraries(proofrunkit_selftest PRIVATE prk_frontend prk_native)
 prk_apply_project_warnings(proofrunkit_selftest)
 prk_add_windows_resources(proofrunkit_selftest)

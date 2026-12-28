@@ -78,6 +78,87 @@ PrkStatus prk_format_windows_command_line(const char* executable, const char* co
  */
 PrkStatus prk_set_process_start_failure(const char* message, PrkProcessResult* out_result);
 
+/* ------------------------------------------------------------------ Windows command shims (#151) */
+
+/** @brief How a resolved Windows program has to be started. */
+typedef enum PrkWindowsShimKind {
+    PRK_WINDOWS_SHIM_DIRECT = 0,    /**< A program image (.exe, .com, ...) started as it is. */
+    PRK_WINDOWS_SHIM_BATCH = 1,     /**< A .cmd or .bat file, started through cmd.exe. */
+    PRK_WINDOWS_SHIM_POWERSHELL = 2 /**< A .ps1 script, started through pwsh.exe or powershell.exe -File. */
+} PrkWindowsShimKind;
+
+/** @brief PATHEXT used when the environment does not set it. */
+#define PRK_WINDOWS_DEFAULT_PATHEXT ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC"
+
+/**
+ * @brief Classifies a program path by its extension (case-insensitive): .cmd and .bat are batch files,
+ *        .ps1 is a PowerShell script, everything else is started directly.
+ * @param path Program path or name; NULL is treated as direct.
+ * @return The kind. Pure function.
+ */
+PrkWindowsShimKind prk_classify_windows_program(const char* path);
+
+/**
+ * @brief Reports whether the last component of @p program contains a dot, so no extension is appended.
+ * @param program Program path or name; must not be NULL.
+ * @return 1 when it has an extension (a trailing dot counts), else 0. Pure function.
+ */
+int prk_windows_program_has_extension(const char* program);
+
+/**
+ * @brief Reports whether @p program contains a path separator or a drive prefix, so it is not searched on PATH.
+ * @param program Program path or name; must not be NULL.
+ * @return 1 for a path, 0 for a bare name. Pure function.
+ */
+int prk_windows_program_is_path(const char* program);
+
+/**
+ * @brief Lists the file names to try for @p program, in order.
+ *
+ * With an extension the only candidate is @p program itself. Without one, each extension of @p pathext
+ * (or PRK_WINDOWS_DEFAULT_PATHEXT when @p pathext is NULL or empty) is appended in order, then ".PS1" when
+ * PATHEXT does not list it, so PowerShell-only shims are found too.
+ * @param program Program path or name.
+ * @param pathext PATHEXT value, or NULL.
+ * @param out_names Receives a malloc'd array of malloc'd names; free with prk_free_windows_program_candidates().
+ * @param out_count Receives the number of candidates.
+ * @return PRK_STATUS_OK, PRK_STATUS_INVALID_ARGUMENT, or PRK_STATUS_OUT_OF_MEMORY. Pure apart from allocation.
+ */
+PrkStatus prk_build_windows_program_candidates(const char* program, const char* pathext, char*** out_names,
+                                               size_t* out_count);
+
+/**
+ * @brief Frees the candidate list from prk_build_windows_program_candidates().
+ * @param names Array, or NULL. @param count Its length.
+ * @return Nothing. Side effects: frees memory.
+ */
+void prk_free_windows_program_candidates(char** names, size_t count);
+
+/**
+ * @brief Reports whether @p text can be passed to a batch file through cmd.exe without changing meaning.
+ *        cmd.exe cannot escape a double quote, a carriage return, or a line feed inside its command line.
+ * @param text Argument or script path; NULL is unsafe.
+ * @return 1 when safe, else 0. Pure function.
+ */
+int prk_windows_batch_text_is_safe(const char* text);
+
+/**
+ * @brief Builds the cmd.exe command line that runs the batch file @p script with @p arguments.
+ *
+ * The result is <command_processor> /d /s /v:off /c ""<script>" "<arg1>" ...". Every argument is quoted, and
+ * backslashes just before a closing quote are doubled, so spaces and cmd.exe metacharacters (& | < > ^ ( ))
+ * stay literal. cmd.exe still expands %NAME% pairs, as it does for any batch invocation.
+ * @param command_processor Path of cmd.exe.
+ * @param script Path of the .cmd or .bat file.
+ * @param arguments Arguments; may be NULL when count is 0. @param argument_count Number of arguments.
+ * @param out_command_line Receives a malloc'd UTF-8 command line.
+ * @return PRK_STATUS_OK, PRK_STATUS_INVALID_ARGUMENT (NULL input, or unsafe text), or PRK_STATUS_OUT_OF_MEMORY.
+ *         Pure apart from allocation.
+ */
+PrkStatus prk_format_windows_batch_command_line(const char* command_processor, const char* script,
+                                                const char* const* arguments, size_t argument_count,
+                                                char** out_command_line);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

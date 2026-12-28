@@ -5,7 +5,8 @@
  *        process tree), one thread per pipe so stdout and stderr cannot deadlock, and a monotonic deadline.
  *
  * This is an IO edge: everything decidable without the operating system lives in prk_process.c. It never
- * uses cmd.exe; arguments are quoted for CommandLineToArgvW by prk_format_windows_command_line().
+ * uses cmd.exe except to run .cmd and .bat shims (#151); arguments are quoted for CommandLineToArgvW by
+ * prk_format_windows_command_line().
  *
  * Size: just over the 400-line review mark; the UTF-8/UTF-16 and environment-block conversions are kept
  * beside the CreateProcessW call that needs them rather than split into a one-caller file.
@@ -406,14 +407,372 @@ static void release_spawn(WindowsSpawn* spawn) {
     prk_free_process_output(&spawn->error.buffer);
 }
 
+/* ------------------------------------------------------------------ Windows command shims (#151) */
+
+/** @brief The command line to start, after resolving Windows shims. */
+typedef struct WindowsLaunch {
+    char* command_line_utf8; /**< malloc'd command line for CreateProcessW. */
+    const char* failure;     /**< Static start-failure message, or NULL to start command_line_utf8. */
+} WindowsLaunch;
+
+/** @brief Converts UTF-16 to a malloc'd UTF-8 string, or NULL. (Defined above.) */
+
+/** @brief Returns 1 when @p path names an existing file (not a directory). */
+static int is_existing_file(const wchar_t* path) {
+    const DWORD attributes = GetFileAttributesW(path);
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+/** @brief Returns the value of @p name in merged "NAME=VALUE" entries, or NULL. Names compare case-insensitively. */
+static const char* find_environment_value(const char* const* entries, size_t count, const char* name) {
+    const size_t length = strlen(name);
+    for (size_t index = 0; index < count; ++index) {
+        if (_strnicmp(entries[index], name, length) == 0 && entries[index][length] == '=') {
+            return entries[index] + length + 1;
+        }
+    }
+    return NULL;
+}
+
+/** @brief Builds the environment the child will see, as UTF-8 entries. @return PRK_STATUS_OK or OUT_OF_MEMORY. */
+static PrkStatus build_effective_environment(const PrkProcessRequest* request, const char*** out_entries,
+                                             size_t* out_count, char*** out_parent, size_t* out_parent_count) {
+    char** parent = NULL;
+    size_t parent_count = 0;
+    *out_parent = NULL;
+    if (request->is_environment_inherited && !read_parent_environment(&parent, &parent_count)) {
+        return PRK_STATUS_OUT_OF_MEMORY;
+    }
+    *out_parent = parent;
+    *out_parent_count = parent_count;
+    return prk_merge_process_environment((const char* const*)parent, parent_count, request, 1, out_entries, out_count);
+}
+
+/** @brief Joins a directory and a file name with a backslash. @return malloc'd UTF-8 path, or NULL. */
+static char* join_directory_and_name(const char* directory, const char* name) {
+    const size_t directory_length = strlen(directory);
+    const size_t name_length = strlen(name);
+    const int needs_separator =
+        directory_length > 0 && directory[directory_length - 1] != '\\' && directory[directory_length - 1] != '/';
+    char* const joined = (char*)malloc(directory_length + (size_t)needs_separator + name_length + 1);
+    if (joined == NULL) {
+        return NULL;
+    }
+    memcpy(joined, directory, directory_length);
+    if (needs_separator) {
+        joined[directory_length] = '\\';
+    }
+    memcpy(joined + directory_length + (size_t)needs_separator, name, name_length + 1);
+    return joined;
+}
+
+/** @brief Makes @p path absolute against the caller's current directory. @return malloc'd UTF-8 path, or NULL. */
+static char* make_absolute_path(const char* path) {
+    wchar_t* const wide = convert_to_wide(path);
+    if (wide == NULL) {
+        return NULL;
+    }
+    const DWORD needed = GetFullPathNameW(wide, 0, NULL, NULL);
+    wchar_t* const full = needed > 0 ? (wchar_t*)malloc((size_t)needed * sizeof *full) : NULL;
+    char* result = NULL;
+    if (full != NULL && GetFullPathNameW(wide, needed, full, NULL) != 0) {
+        result = convert_to_utf8(full);
+    }
+    free(full);
+    free(wide);
+    return result;
+}
+
+/** @brief Checks whether UTF-8 @p path is an existing file. */
+static int is_existing_utf8_file(const char* path) {
+    wchar_t* const wide = convert_to_wide(path);
+    const int exists = wide != NULL && is_existing_file(wide);
+    free(wide);
+    return exists;
+}
+
+/**
+ * @brief Looks for any candidate in @p directory.
+ * @return malloc'd absolute path of the first existing candidate, NULL when none exists or on allocation failure
+ *         (then *out_of_memory is set).
+ */
+static char* find_candidate_in_directory(const char* directory, char* const* candidates, size_t candidate_count,
+                                         int* out_of_memory) {
+    if (directory == NULL || directory[0] == '\0') {
+        return NULL;
+    }
+    for (size_t index = 0; index < candidate_count; ++index) {
+        char* const joined = join_directory_and_name(directory, candidates[index]);
+        if (joined == NULL) {
+            *out_of_memory = 1;
+            return NULL;
+        }
+        if (is_existing_utf8_file(joined)) {
+            char* const absolute = make_absolute_path(joined);
+            free(joined);
+            *out_of_memory = absolute == NULL;
+            return absolute;
+        }
+        free(joined);
+    }
+    return NULL;
+}
+
+/** @brief Returns a system folder as malloc'd UTF-8: 0 = system directory, 1 = Windows directory. */
+static char* read_system_folder(int windows_directory) {
+    wchar_t buffer[MAX_PATH + 1];
+    const UINT length =
+        windows_directory ? GetWindowsDirectoryW(buffer, MAX_PATH) : GetSystemDirectoryW(buffer, MAX_PATH);
+    if (length == 0 || length > MAX_PATH) {
+        return NULL;
+    }
+    return convert_to_utf8(buffer);
+}
+
+/** @brief Returns the folder of the running executable as malloc'd UTF-8, or NULL. */
+static char* read_application_folder(void) {
+    wchar_t buffer[32768];
+    const DWORD length = GetModuleFileNameW(NULL, buffer, (DWORD)(sizeof buffer / sizeof buffer[0]));
+    if (length == 0 || length >= sizeof buffer / sizeof buffer[0]) {
+        return NULL;
+    }
+    DWORD end = length;
+    while (end > 0 && buffer[end - 1] != L'\\' && buffer[end - 1] != L'/') {
+        --end;
+    }
+    buffer[end > 0 ? end - 1 : 0] = L'\0';
+    return convert_to_utf8(buffer);
+}
+
+/** @brief Returns the caller's current directory as malloc'd UTF-8, or NULL. */
+static char* read_current_folder(void) {
+    const DWORD needed = GetCurrentDirectoryW(0, NULL);
+    wchar_t* const buffer = needed > 0 ? (wchar_t*)malloc((size_t)needed * sizeof *buffer) : NULL;
+    char* result = NULL;
+    if (buffer != NULL && GetCurrentDirectoryW(needed, buffer) != 0) {
+        result = convert_to_utf8(buffer);
+    }
+    free(buffer);
+    return result;
+}
+
+/** @brief Searches one PATH string (';'-separated, entries may be quoted) for the candidates. */
+static char* find_candidate_on_path(const char* path_value, char* const* candidates, size_t candidate_count,
+                                    int* out_of_memory) {
+    if (path_value == NULL) {
+        return NULL;
+    }
+    for (const char* cursor = path_value; !*out_of_memory;) {
+        const char* end = cursor;
+        if (*cursor == '"') {
+            ++cursor;
+            end = cursor + strcspn(cursor, "\"");
+        } else {
+            end = cursor + strcspn(cursor, ";");
+        }
+        const size_t length = (size_t)(end - cursor);
+        if (length > 0) {
+            char* const directory = (char*)malloc(length + 1);
+            if (directory == NULL) {
+                *out_of_memory = 1;
+                return NULL;
+            }
+            memcpy(directory, cursor, length);
+            directory[length] = '\0';
+            char* const found = find_candidate_in_directory(directory, candidates, candidate_count, out_of_memory);
+            free(directory);
+            if (found != NULL) {
+                return found;
+            }
+        }
+        const char* next = end;
+        if (*next == '"') {
+            ++next;
+        }
+        if (*next == '\0') {
+            break;
+        }
+        cursor = next + 1;
+    }
+    return NULL;
+}
+
+/** @brief Searches the CreateProcessW locations for a bare name: application folder, current folder, system
+ *         folders, Windows folder, then PATH. @return malloc'd absolute path, or NULL. */
+static char* find_bare_program(const char* program, const char* const* environment, size_t environment_count,
+                               int* out_of_memory) {
+    char** candidates = NULL;
+    size_t candidate_count = 0;
+    if (prk_build_windows_program_candidates(program, find_environment_value(environment, environment_count, "PATHEXT"),
+                                             &candidates, &candidate_count) != PRK_STATUS_OK) {
+        *out_of_memory = 1;
+        return NULL;
+    }
+    char* application = read_application_folder();
+    char* current = read_current_folder();
+    char* system = read_system_folder(0);
+    char* windows = read_system_folder(1);
+    char* system16 = windows != NULL ? join_directory_and_name(windows, "System") : NULL;
+    const int searches_current =
+        find_environment_value(environment, environment_count, "NoDefaultCurrentDirectoryInExePath") == NULL;
+    const char* const folders[] = {application, searches_current ? current : NULL, system, system16, windows};
+    char* found = NULL;
+    for (size_t index = 0; found == NULL && !*out_of_memory && index < sizeof folders / sizeof folders[0]; ++index) {
+        found = find_candidate_in_directory(folders[index], candidates, candidate_count, out_of_memory);
+    }
+    if (found == NULL && !*out_of_memory) {
+        found = find_candidate_on_path(find_environment_value(environment, environment_count, "PATH"), candidates,
+                                       candidate_count, out_of_memory);
+    }
+    free(application);
+    free(current);
+    free(system);
+    free(windows);
+    free(system16);
+    prk_free_windows_program_candidates(candidates, candidate_count);
+    return found;
+}
+
+/** @brief Resolves a program given as a path (relative paths start at the caller's current folder). */
+static char* find_program_by_path(const char* program, const char* const* environment, size_t environment_count,
+                                  int* out_of_memory) {
+    char** candidates = NULL;
+    size_t candidate_count = 0;
+    if (prk_build_windows_program_candidates(program, find_environment_value(environment, environment_count, "PATHEXT"),
+                                             &candidates, &candidate_count) != PRK_STATUS_OK) {
+        *out_of_memory = 1;
+        return NULL;
+    }
+    char* found = NULL;
+    for (size_t index = 0; found == NULL && index < candidate_count; ++index) {
+        if (is_existing_utf8_file(candidates[index])) {
+            found = make_absolute_path(candidates[index]);
+            *out_of_memory = found == NULL;
+        }
+    }
+    prk_free_windows_program_candidates(candidates, candidate_count);
+    return found;
+}
+
+/** @brief Finds pwsh.exe on the search locations, else Windows PowerShell in the system folder. @return malloc'd. */
+static char* find_powershell_host(const char* const* environment, size_t environment_count, int* out_of_memory) {
+    char* const pwsh = find_bare_program("pwsh.exe", environment, environment_count, out_of_memory);
+    if (pwsh != NULL || *out_of_memory) {
+        return pwsh;
+    }
+    char* const system = read_system_folder(0);
+    char* const powershell =
+        system != NULL ? join_directory_and_name(system, "WindowsPowerShell\\v1.0\\powershell.exe") : NULL;
+    free(system);
+    if (powershell != NULL && is_existing_utf8_file(powershell)) {
+        return powershell;
+    }
+    free(powershell);
+    return NULL;
+}
+
+/** @brief Builds the powershell command line: host -NoProfile -NonInteractive -ExecutionPolicy Bypass -File script
+ * args. */
+static PrkStatus format_powershell_command_line(const char* host, const char* script, const PrkProcessRequest* request,
+                                                char** out_command_line) {
+    const size_t count = request->argument_count + 6;
+    const char** const arguments = (const char**)malloc(count * sizeof *arguments);
+    if (arguments == NULL) {
+        return PRK_STATUS_OUT_OF_MEMORY;
+    }
+    const char* const prefix[] = {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script};
+    memcpy(arguments, prefix, sizeof prefix);
+    for (size_t index = 0; index < request->argument_count; ++index) {
+        arguments[6 + index] = request->arguments[index];
+    }
+    const PrkStatus status = prk_format_windows_command_line(host, arguments, count, out_command_line);
+    free(arguments);
+    return status;
+}
+
+/**
+ * @brief Resolves Windows command shims for @p request and builds the command line to start.
+ *
+ * Direct programs (.exe and the like) keep the command line built from the request unchanged. A .cmd or .bat
+ * file runs through cmd.exe /d /s /v:off /c, and a .ps1 script through pwsh.exe or powershell.exe -File.
+ * When nothing is found the original command line is kept, so CreateProcessW reports the usual
+ * "executable not found" diagnostic.
+ */
+static PrkStatus prepare_windows_launch(const PrkProcessRequest* request, WindowsLaunch* out_launch) {
+    out_launch->command_line_utf8 = NULL;
+    out_launch->failure = NULL;
+    PrkStatus status = prk_format_windows_command_line(request->executable, request->arguments, request->argument_count,
+                                                       &out_launch->command_line_utf8);
+    if (status != PRK_STATUS_OK) {
+        return status;
+    }
+    const char** environment = NULL;
+    size_t environment_count = 0;
+    char** parent = NULL;
+    size_t parent_count = 0;
+    status = build_effective_environment(request, &environment, &environment_count, &parent, &parent_count);
+    char* resolved = NULL;
+    int out_of_memory = 0;
+    if (status == PRK_STATUS_OK) {
+        resolved = prk_windows_program_is_path(request->executable)
+                       ? find_program_by_path(request->executable, environment, environment_count, &out_of_memory)
+                       : find_bare_program(request->executable, environment, environment_count, &out_of_memory);
+    }
+    const PrkWindowsShimKind kind = resolved != NULL ? prk_classify_windows_program(resolved) : PRK_WINDOWS_SHIM_DIRECT;
+    if (status == PRK_STATUS_OK && kind == PRK_WINDOWS_SHIM_BATCH) {
+        char* const system = read_system_folder(0);
+        char* const processor = system != NULL ? join_directory_and_name(system, "cmd.exe") : NULL;
+        free(system);
+        char* batch_line = NULL;
+        if (processor == NULL) {
+            out_of_memory = 1;
+        } else if (prk_format_windows_batch_command_line(processor, resolved, request->arguments,
+                                                         request->argument_count,
+                                                         &batch_line) == PRK_STATUS_INVALID_ARGUMENT) {
+            out_launch->failure = "cannot start a batch file with an argument containing a double quote or newline";
+        } else if (batch_line == NULL) {
+            out_of_memory = 1;
+        } else {
+            free(out_launch->command_line_utf8);
+            out_launch->command_line_utf8 = batch_line;
+        }
+        free(processor);
+    } else if (status == PRK_STATUS_OK && kind == PRK_WINDOWS_SHIM_POWERSHELL) {
+        char* const host = find_powershell_host(environment, environment_count, &out_of_memory);
+        char* powershell_line = NULL;
+        if (host == NULL && !out_of_memory) {
+            out_launch->failure = "cannot start a PowerShell script: neither pwsh.exe nor powershell.exe was found";
+        } else if (host != NULL) {
+            status = format_powershell_command_line(host, resolved, request, &powershell_line);
+            if (status == PRK_STATUS_OK) {
+                free(out_launch->command_line_utf8);
+                out_launch->command_line_utf8 = powershell_line;
+            }
+        }
+        free(host);
+    }
+    free(resolved);
+    free((void*)environment);
+    free_strings(parent, parent_count);
+    if (out_of_memory && status == PRK_STATUS_OK) {
+        status = PRK_STATUS_OUT_OF_MEMORY;
+    }
+    return status;
+}
+
 PrkStatus prk_spawn_system_process(void* runner_state, const PrkProcessRequest* request, PrkProcessResult* out_result) {
     (void)runner_state;
     if (out_result == NULL || prk_check_process_request(request) != PRK_STATUS_OK) {
         return PRK_STATUS_INVALID_ARGUMENT;
     }
-    char* command_line_utf8 = NULL;
-    PrkStatus status = prk_format_windows_command_line(request->executable, request->arguments, request->argument_count,
-                                                       &command_line_utf8);
+    WindowsLaunch launch;
+    PrkStatus status = prepare_windows_launch(request, &launch);
+    char* const command_line_utf8 = launch.command_line_utf8;
+    if (status == PRK_STATUS_OK && launch.failure != NULL) {
+        status = prk_set_process_start_failure(launch.failure, out_result);
+        free(command_line_utf8);
+        return status;
+    }
     wchar_t* const command_line = status == PRK_STATUS_OK ? convert_to_wide(command_line_utf8) : NULL;
     const int has_directory = request->working_directory != NULL && request->working_directory[0] != '\0';
     wchar_t* const directory = has_directory ? convert_to_wide(request->working_directory) : NULL;

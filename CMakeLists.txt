@@ -48,7 +48,7 @@ if(WIN32)
 else()
     set(_prk_process_adapter src/process/prk_process_posix.c)
 endif()
-add_library(prk_process STATIC src/process/prk_process.c src/process/prk_environment_variable.c
+add_library(prk_process STATIC src/process/prk_process.c src/process/prk_windows_shim.c src/process/prk_environment_variable.c
     ${_prk_process_adapter})
 target_link_libraries(prk_process PUBLIC prk_core Threads::Threads)
 prk_apply_project_warnings(prk_process)

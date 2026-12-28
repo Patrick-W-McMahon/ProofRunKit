@@ -28,14 +28,20 @@ std::string_view get_console_outcome_tag(PrkOutcome outcome) {
 
 RecordedTestResult record_test_result(const PrkTestResult& result) {
     return RecordedTestResult{result.name == nullptr ? "" : result.name, result.outcome,
-                              result.message == nullptr ? "" : result.message, result.elapsed_ticks};
+                              result.message == nullptr ? "" : result.message, result.elapsed_ticks,
+                              result.has_assertion_count != 0 ? std::optional(result.assertion_count) : std::nullopt};
 }
 
 std::string format_test_result_line(const RecordedTestResult& result) {
     std::string line(get_console_outcome_tag(result.outcome));
     line += ' ';
     line += result.name;
-    line += " (" + std::to_string(result.elapsed_ticks) + " ticks)";
+    line += " (";
+    if (result.assertion_count) {
+        line += std::to_string(*result.assertion_count);
+        line += *result.assertion_count == 1 ? " assertion, " : " assertions, ";
+    }
+    line += std::to_string(result.elapsed_ticks) + " ticks)";
     if (!result.message.empty()) {
         line += ": " + result.message;
     }
@@ -94,7 +100,11 @@ std::string format_json_report(const std::vector<RecordedTestResult>& results, c
         json += "    {\"name\": \"" + escape_json_string(result.name) + "\", \"outcome\": \"" +
                 prk_get_outcome_name(result.outcome) +
                 "\", \"elapsed_ticks\": " + std::to_string(result.elapsed_ticks) + ", \"message\": \"" +
-                escape_json_string(result.message) + "\"}";
+                escape_json_string(result.message) + "\"";
+        if (result.assertion_count) {
+            json += ", \"assertions\": " + std::to_string(*result.assertion_count);
+        }
+        json += "}";
     }
     json += results.empty() ? "]\n}\n" : "\n  ]\n}\n";
     return json;

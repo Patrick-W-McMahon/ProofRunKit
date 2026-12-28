@@ -85,6 +85,9 @@ test with its message and stack.
 `prk.callNative({library, export, signature, args, timeoutMs})` calls a declared C export of a test-owned shared
 library in an isolated runner process (#136). See [native library fixtures](native-fixtures.md).
 
+`prk.addNativeGroup({library, export, cases, timeoutMs})` registers one test for each named case of a fixture and runs
+them together in one isolated process; see [groups](native-fixtures.md#groups-several-named-cases-in-one-process).
+
 ## Sandbox
 
 The sandbox is a safety aid for honest test code, not a security boundary for hostile code (see

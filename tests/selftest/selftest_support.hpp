@@ -41,6 +41,8 @@ PrkStatus register_lua_test_api_tests(PrkRegistry& registry);
 PrkStatus register_js_engine_tests(PrkRegistry& registry);
 /** @brief Registers native library fixture tests (#136). */
 PrkStatus register_native_fixture_tests(PrkRegistry& registry);
+/** @brief Registers grouped native case tests. */
+PrkStatus register_native_group_tests(PrkRegistry& registry);
 /** @brief Registers process-spawn tests (#13). @return PRK_STATUS_OK or the first registration error. */
 PrkStatus register_process_spawn_tests(PrkRegistry& registry);
 /** @brief Registers script process-API tests (#12). @return PRK_STATUS_OK or the first registration error. */
@@ -63,6 +65,8 @@ PrkStatus register_suite_config_tests(PrkRegistry& registry);
 
 /** @brief Registers the `prk test` runner tests with fake processes and files (#82). */
 PrkStatus register_suite_runner_tests(PrkRegistry& registry);
+/** @brief Registers the `prk test --jobs` tests with fake processes. @return PRK_STATUS_OK or the first error. */
+PrkStatus register_suite_parallel_tests(PrkRegistry& registry);
 /** @brief Registers the JUnit XML report reader and `report: "junit"` tests (#130). */
 PrkStatus register_junit_report_tests(PrkRegistry& registry);
 /** @brief Registers test-script loading tests (#9). @return PRK_STATUS_OK or the first error. */

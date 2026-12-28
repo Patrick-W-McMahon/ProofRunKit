@@ -1,0 +1,11 @@
+-- Used by parallel.json: announces itself, then waits for partner_fixture.js.in.
+prk.add_test("partner.lua_meets_js", function()
+    prk.expect_equal(partner_language, nil, "each entry has its own Lua state")
+    partner_language = "lua"
+    prk.expect_exit_code(prk.run_process{program = "${child}", args = {"report", "${marker}", "lua_is_here", "0"}}, 0)
+    for _ = 1, ${rounds} do
+        if prk.is_file_present("js_is_here") then return end
+        prk.run_process{program = "${child}", args = {"sleep", "20"}}
+    end
+    prk.expect_true(false, "the JavaScript entry did not run at the same time")
+end)

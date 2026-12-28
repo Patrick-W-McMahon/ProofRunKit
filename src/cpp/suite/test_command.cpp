@@ -20,6 +20,9 @@ struct ReplayedResult {
 void replay_suite_result(PrkTestContext* context, void* user_state) {
     const ReplayedResult* const replayed = static_cast<const ReplayedResult*>(user_state);
     *replayed->clock_ms += replayed->result->elapsed_ms;
+    if (replayed->result->assertion_count) {
+        prk_set_test_assertion_count(context, *replayed->result->assertion_count);
+    }
     if (replayed->result->outcome == PRK_OUTCOME_FAILED) {
         prk_fail_test(context, replayed->result->message.c_str());
     } else if (replayed->result->outcome == PRK_OUTCOME_SKIPPED) {
@@ -126,6 +129,7 @@ SuiteRunSettings make_suite_settings(const CommandLineOptions& options, const Te
     settings.config_dir = settings.variables["config_dir"];
     settings.work_dir = settings.variables["work_dir"];
     settings.name_filter = options.name_filter;
+    settings.jobs = options.suite_jobs;
     return settings;
 }
 

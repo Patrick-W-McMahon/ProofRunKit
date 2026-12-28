@@ -9,6 +9,7 @@
 #define PROOFRUNKIT_PRK_LUA_INTERNAL_H
 
 #include "lua.h"
+#include "prk_script_group.h"
 #include "prk_test_plan.h"
 #include "proofrunkit/prk_lua.h"
 
@@ -35,6 +36,7 @@ struct PrkLuaScript {
     PrkStatus registration_status; /**< Registry error raised from prk.add_test() during the load. */
     int is_running_test;           /**< Set while a test, hook, or body runs. */
     int is_loaded;                 /**< Set after the first prk_load_lua_test_script() call. */
+    PrkScriptGroup* native_groups; /**< Groups of prk.add_native_group(). */
 };
 
 /**
@@ -127,5 +129,23 @@ int prk_add_lua_compile_api(lua_State* state);
  * @return 0. Side effects: may raise a Lua memory error.
  */
 int prk_add_lua_native_api(lua_State* state);
+
+/**
+ * @brief Adds prk.add_native_group to the prk table on the stack.
+ * @param state State. @return 0. Side effects: changes the table.
+ */
+int prk_add_lua_group_api(lua_State* state);
+
+/**
+ * @brief Raises an error unless the top-level script is loading.
+ * @param state State. @param function_name Name for the error. @return The script.
+ */
+PrkLuaScript* prk_require_loading_lua_script(lua_State* state, const char* function_name);
+
+/**
+ * @brief Raises an error object that carries @p message. Does not return.
+ * @param state State. @param type_name PRK_LUA_ASSERTION_ERROR_TYPE or PRK_LUA_SKIP_TYPE. @param message Text.
+ */
+int prk_raise_lua_error_object(lua_State* state, const char* type_name, const char* message);
 
 #endif /* PROOFRUNKIT_PRK_LUA_INTERNAL_H */

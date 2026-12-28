@@ -9,6 +9,7 @@ add_executable(proofrunkit_selftest
     test_lua_test_api.cpp
     test_process_spawn.cpp
     test_native_fixture.cpp
+    test_native_group.cpp
     test_script_process_api.cpp
     test_c_driver.cpp
     test_c_driver_toolchain.cpp
@@ -21,6 +22,7 @@ add_executable(proofrunkit_selftest
     test_runner.cpp
     test_script_loading.cpp
     test_suite_config.cpp
+    test_suite_parallel.cpp
     test_suite_runner.cpp
     test_junit_report.cpp)
 target_link_libraries(proofrunkit_selftest PRIVATE prk_frontend prk_native)

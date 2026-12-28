@@ -63,10 +63,12 @@ typedef struct PrkRegistry PrkRegistry;
 
 /** @brief Result of one test case as delivered to a reporter. Valid only during the callback. */
 typedef struct PrkTestResult {
-    const char* name;       /**< Registered test name. */
-    PrkOutcome outcome;     /**< Final outcome. */
-    const char* message;    /**< Failure or skip message; empty string when the test passed. */
-    uint64_t elapsed_ticks; /**< Clock ticks spent in the body (unit depends on the injected clock). */
+    const char* name;         /**< Registered test name. */
+    PrkOutcome outcome;       /**< Final outcome. */
+    const char* message;      /**< Failure or skip message; empty string when the test passed. */
+    uint64_t elapsed_ticks;   /**< Clock ticks spent in the body (unit depends on the injected clock). */
+    int has_assertion_count;  /**< 1 when the body reported how many assertions it made, else 0. */
+    uint64_t assertion_count; /**< Assertions reported with prk_set_test_assertion_count(); 0 when not reported. */
 } PrkTestResult;
 
 /** @brief Totals for one run. */
@@ -186,6 +188,13 @@ void prk_fail_test(PrkTestContext* context, const char* message);
  * @param reason Human-readable reason; NULL is stored as an empty string.
  */
 void prk_skip_test(PrkTestContext* context, const char* reason);
+
+/**
+ * @brief Records how many assertions the running test made. Changes no outcome; the last call counts.
+ * @param context Context passed to the test body; NULL does nothing.
+ * @param assertion_count Assertions that were really counted. Do not call this with an estimate.
+ */
+void prk_set_test_assertion_count(PrkTestContext* context, uint64_t assertion_count);
 
 /* --------------------------------------------------------------- reporting */
 

@@ -155,6 +155,10 @@ code [, message])` turns any unexpected result into a failure such as
 shared library in an isolated runner process, so Lua owns the assertions and no per-suite executable is built (#136).
 See [native library fixtures](native-fixtures.md).
 
+`prk.add_native_group{library =, export =, cases = {...}, timeout_ms =}` registers one test for each named case of a
+fixture and runs them together in one isolated process; see
+[groups](native-fixtures.md#groups-several-named-cases-in-one-process).
+
 ### Compiling C and C++
 
 `prk.compile{sources = {...}, output = ..., kind = "executable" | "object" | "static_library" | "shared_library",
@@ -216,6 +220,7 @@ The JavaScript engine ([#11](https://github.com/Patrick-W-McMahon/ProofRunKit/is
 | result `exit_code`, `elapsed_ms`, `stdout_truncated` | result `exitCode`, `elapsedMs`, `stdoutTruncated` |
 | `prk.expect_exit_code(result, code)` | `prk.expectExitCode(result, code)` |
 | `prk.call_native{library=, export=, signature=, args=, timeout_ms=}` | `prk.callNative({library, export, signature, args, timeoutMs})` |
+| `prk.add_native_group{library=, export=, cases=, timeout_ms=}` | `prk.addNativeGroup({library, export, cases, timeoutMs})` |
 | `prk.compile{..., library_dirs=, link_flags=, msvc_arch=, timeout_ms=}` | `prk.compile({..., libraryDirs, linkFlags, msvcArch, timeoutMs})` |
 | compile result `msvc_discovered` | compile result `msvcDiscovered` |
 

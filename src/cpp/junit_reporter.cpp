@@ -29,6 +29,9 @@ void append_junit_test_case(std::string& xml, const RecordedTestResult& result, 
     const auto [classname, name] = split_junit_test_name(result.name);
     xml += "    <testcase classname=\"" + escape_xml_text(classname) + "\" name=\"" + escape_xml_text(name) +
            "\" time=\"" + format_seconds(seconds) + "\"";
+    if (result.assertion_count) {
+        xml += " assertions=\"" + std::to_string(*result.assertion_count) + "\"";
+    }
     if (result.outcome == PRK_OUTCOME_PASSED) {
         xml += "/>\n";
         return;

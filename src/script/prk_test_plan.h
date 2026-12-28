@@ -116,6 +116,13 @@ PrkStatus prk_add_planned_test(PrkTestPlan* plan, PrkRegistry* registry, const P
                                int* out_was_selected);
 
 /**
+ * @brief Records how many assertions the running test made, for its result. Without this call it has no count.
+ * @param plan Plan of the running test; nothing happens when none of its tests is running.
+ * @param assertion_count Counted assertions.
+ */
+void prk_set_planned_test_assertion_count(PrkTestPlan* plan, uint64_t assertion_count);
+
+/**
  * @brief Counts the tests the plan registered (selected tests only).
  * @param plan Plan to inspect; NULL counts as zero.
  * @return Number of registered tests.

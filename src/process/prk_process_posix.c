@@ -14,6 +14,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,6 +76,46 @@ static int open_pipe(int out_fds[2]) {
     return 1;
 }
 
+/**
+ * @brief Guards the time from opening the pipes to fork(). File descriptors belong to the whole process: without this,
+ *        a fork on another thread could copy a pipe end before it is close-on-exec, and the reader would wait for that
+ *        other child too.
+ */
+static pthread_mutex_t prk_fork_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/** @brief Opens the four pipes and forks. @return As fork(); -1 also when there are no pipes (*out_has_pipes 0). */
+static pid_t open_pipes_and_fork(int pipes[4][2], int* out_has_pipes) {
+    (void)pthread_mutex_lock(&prk_fork_lock);
+    *out_has_pipes = open_pipe(pipes[0]) && open_pipe(pipes[1]) && open_pipe(pipes[2]) && open_pipe(pipes[3]);
+    const pid_t pid = *out_has_pipes ? fork() : -1;
+    if (pid != 0) { /* The child only calls async-signal-safe functions and then execs. */
+        (void)pthread_mutex_unlock(&prk_fork_lock);
+    }
+    return pid;
+}
+
+/** @brief Blocks SIGPIPE on this thread only: a child that exits before reading its stdin must not kill ProofRunKit,
+ *         and a process-wide setting would race with spawns on other threads. */
+static void block_broken_pipe_signal(sigset_t* out_previous) {
+    sigset_t broken_pipe;
+    (void)sigemptyset(&broken_pipe);
+    (void)sigaddset(&broken_pipe, SIGPIPE);
+    (void)pthread_sigmask(SIG_BLOCK, &broken_pipe, out_previous);
+}
+
+/** @brief Drops a SIGPIPE that arrived meanwhile and restores the thread's mask. */
+static void restore_broken_pipe_signal(const sigset_t* previous) {
+    sigset_t pending;
+    if (sigismember(previous, SIGPIPE) == 0 && sigpending(&pending) == 0 && sigismember(&pending, SIGPIPE) == 1) {
+        sigset_t broken_pipe;
+        int received = 0;
+        (void)sigemptyset(&broken_pipe);
+        (void)sigaddset(&broken_pipe, SIGPIPE);
+        (void)sigwait(&broken_pipe, &received);
+    }
+    (void)pthread_sigmask(SIG_SETMASK, previous, NULL);
+}
+
 /** @brief Finds a bare program name on PATH. @return malloc'd path, or NULL when not found. */
 static char* find_program_on_path(const char* name) {
     if (strchr(name, '/') != NULL) {
@@ -109,6 +150,10 @@ static void exec_child(const char* program_path, char* const* argv, char* const*
     ChildStartError failure = {0, 0};
     (void)setpgid(0, 0);
     (void)signal(SIGPIPE, SIG_DFL);
+    sigset_t broken_pipe;
+    (void)sigemptyset(&broken_pipe);
+    (void)sigaddset(&broken_pipe, SIGPIPE);
+    (void)sigprocmask(SIG_UNBLOCK, &broken_pipe, NULL);
     if (dup2(input_pipe[0], STDIN_FILENO) < 0 || dup2(output_pipe[1], STDOUT_FILENO) < 0 ||
         dup2(error_pipe[1], STDERR_FILENO) < 0) {
         failure.error_number = errno;
@@ -271,12 +316,16 @@ static int read_child_start_error(int* status_fd, ChildStartError* out_failure) 
     return count == (ssize_t)sizeof *out_failure;
 }
 
-/** @brief Forks and execs; then pumps, reaps, and fills the result. Pipes are open on entry. */
+/** @brief Opens the pipes, forks and execs; then pumps, reaps, and fills the result. The caller closes the pipes. */
 static PrkStatus spawn_with_pipes(const PrkProcessRequest* request, const char* program_path, char** argv,
                                   const char** envp, int pipes[4][2], PrkProcessResult* out_result) {
     const uint64_t started_ms = read_monotonic_ms();
     const uint64_t deadline_ms = started_ms + prk_get_effective_process_timeout_ms(request);
-    const pid_t pid = fork();
+    int has_pipes = 0;
+    const pid_t pid = open_pipes_and_fork(pipes, &has_pipes);
+    if (!has_pipes) {
+        return prk_set_process_start_failure("cannot start a process: no pipes available", out_result);
+    }
     if (pid < 0) {
         return prk_set_process_start_failure("cannot start a process: fork failed", out_result);
     }
@@ -346,18 +395,10 @@ PrkStatus prk_spawn_system_process(void* runner_state, const PrkProcessRequest* 
                                                                     0, &envp, &env_count);
     int pipes[4][2] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
     if (status == PRK_STATUS_OK) {
-        if (!open_pipe(pipes[0]) || !open_pipe(pipes[1]) || !open_pipe(pipes[2]) || !open_pipe(pipes[3])) {
-            status = prk_set_process_start_failure("cannot start a process: no pipes available", out_result);
-        } else {
-            /* A child that exits before reading its stdin must not kill ProofRunKit with SIGPIPE. */
-            struct sigaction ignore_pipe;
-            struct sigaction previous;
-            memset(&ignore_pipe, 0, sizeof ignore_pipe);
-            ignore_pipe.sa_handler = SIG_IGN;
-            (void)sigaction(SIGPIPE, &ignore_pipe, &previous);
-            status = spawn_with_pipes(request, program_path, argv, envp, pipes, out_result);
-            (void)sigaction(SIGPIPE, &previous, NULL);
-        }
+        sigset_t previous;
+        block_broken_pipe_signal(&previous);
+        status = spawn_with_pipes(request, program_path, argv, envp, pipes, out_result);
+        restore_broken_pipe_signal(&previous);
     }
     for (int index = 0; index < 4; ++index) {
         close_fd(&pipes[index][0]);

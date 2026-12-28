@@ -1,0 +1,177 @@
+// Self-hosted: prk.addNativeGroup, and the report of failed, skipped and broken groups for Lua and JavaScript. The
+// nested runs use native_group_outcomes in tests/lua/samples and tests/js/samples. Skips without a C or C++ compiler.
+const include = '${config_dir}/include';
+const build = prk.compile({sources: '${native_group_source}', output: './prk_group_fixture', kind: 'shared_library',
+                           includes: include});
+const buildCpp = prk.compile({sources: '${native_group_cpp_source}', output: './prk_group_fixture_cpp',
+                              kind: 'shared_library', language: 'c++', std: 'c++17', includes: include});
+const samples = {lua: '${native_group_samples}/lua/samples/native_group_outcomes.lua',
+                 js: '${native_group_samples}/js/samples/native_group_outcomes.js'};
+
+function runSample(language, args, log) {
+    const result = prk.runProcess({program: '${prk_under_test}', args: ['run', '--json', ...args, samples[language]],
+                                   env: {PRK_OFFLINE: '1', PRK_GROUP_LOG: log}, timeoutMs: 120000});
+    prk.expectEqual(result.outcome, 'exited');
+    return {exitCode: result.exitCode, report: JSON.parse(result.stdout)};
+}
+
+const lost = (reason) => new RegExp('has no results, so every case in it fails: ' + reason);
+// Name, outcome, reported assertions, message. A test without a checked result of its case reports no count.
+const none = undefined;
+const expected = [
+    ['outcomes.starts the process', 'passed', 1],
+    ['outcomes.fails twice', 'failed', 3,
+        /^group_library\.c:\d+: expected answer == 42 \(assertions: 3, failures: 2\)$/],
+    ['outcomes.skips', 'skipped', 0, /^needs a printer$/],
+    ['outcomes.fails, then skips', 'failed', 1, /expected cases_run < 0 \(assertions: 1, failures: 1\)$/],
+    ['outcomes.skips, then fails', 'failed', 1, /expected cases_run < 0 \(assertions: 1, failures: 1\)$/],
+    ['outcomes.stops at require', 'failed', 1, /expected cases_run < 0 \(assertions: 1, failures: 1\)$/],
+    ['outcomes.checks nothing', 'failed', 0, /^the case made no assertion \(assertions: 0, failures: 0\)$/],
+    ['outcomes.has a new context', 'passed', 1],
+    ['outcomes.shares the process', 'passed', 1],
+    ['cpp.throws after a pass', 'failed', 1, /^an exception left the case \(assertions: 1, failures: 1\)$/],
+    ['cpp.throws a number', 'failed', 0, /^an exception left the case \(assertions: 0, failures: 1\)$/],
+    ['cpp.runs after exceptions', 'passed', 1],
+    ['crash.before', 'failed', none, lost('crash: ')],
+    ['crash.crash', 'failed', none, lost('crash: ')],
+    ['crash.after', 'failed', none, lost('crash: ')],
+    ['exit.before', 'failed', none, lost('crash: .*exit code 0 and no response')],
+    ['exit.exit', 'failed', none, lost('crash: .*exit code 0 and no response')],
+    // The group's own limit is 1500 ms, the --timeout of the run 4000 ms.
+    ['hang.before', 'failed', none, lost('timeout: .* after 1[0-5][0-9][0-9] ms')],
+    ['hang.hang', 'failed', none, lost('timeout: .* after 1[0-5][0-9][0-9] ms')],
+    ['hang_with_test_limit.hang', 'failed', none, lost('timeout: .* after (4000|3[0-9][0-9][0-9]) ms')],
+    ['no_op.one', 'failed', none, lost('invalid_receipt: the export returned without writing a receipt')],
+    ['no_op.two', 'failed', none, lost('invalid_receipt: the export returned without writing a receipt')],
+    ['half_receipt.one', 'failed', none, lost('invalid_receipt: ')],
+    ['half_receipt.two', 'failed', none, lost('invalid_receipt: ')],
+    ['unknown.before', 'failed', none, lost("unknown_case: .*'no such case'; no case ran")],
+    ['unknown.no such case', 'failed', none, lost("unknown_case: .*'no such case'; no case ran")],
+    ['repeated_name.one', 'failed', none, lost('fixture_rejected: ')],
+    ['no_export.one', 'failed', none, lost('missing_export: ')],
+    ['no_export.two', 'failed', none, lost('missing_export: ')],
+    ['no_library.skips', 'failed', none, lost('missing_fixture: ')],
+    ['hooks.starts the process', 'skipped', none, /^skipped by the hook$/],
+    ['hooks.has a new context', 'passed', 1],
+    ['hooks.shares the process', 'failed', none, /^before_each failed: .*broken hook/],
+    ['no_setup.starts the process', 'failed', none, /^before_all failed: .*broken setup/],
+    ['no_setup.skips', 'failed', none, /^before_all failed: .*broken setup/],
+    ['last_test_still_runs', 'passed', none],
+];
+
+if (build.outcome === 'failed to start' || buildCpp.outcome === 'failed to start') {
+    prk.addTest('js.native_group.compiler_available', () => prk.skipTest(String(build.error || buildCpp.error)));
+} else {
+    prk.describe('native_group_js', () => prk.addNativeGroup({
+        library: build.output, export: 'group_cases', timeoutMs: 20000,
+        cases: ['starts the process', 'shares the process', 'gr\u00fc\u00dfe', 'has a new context'],
+    }));
+
+    prk.addTest('js.native_group.fixtures_build', () => {
+        prk.expectExitCode(build, 0);
+        prk.expectExitCode(buildCpp, 0);
+    });
+
+    for (const language of ['lua', 'js']) {
+        prk.addTest('js.native_group.every_outcome_by_name_' + language, () => {
+            const log = './processes_' + language + '.txt';
+            const {exitCode, report} = runSample(language, ['--timeout', '4000'], log);
+            prk.expectEqual(exitCode, 1);
+            prk.expectDeepEqual(report.tests.map((test) => test.name), expected.map(([name]) => name));
+            report.tests.forEach((test, index) => {
+                const [name, outcome, assertions, message] = expected[index];
+                prk.expectEqual(test.outcome, outcome, name);
+                prk.expectEqual(test.assertions, assertions, name);
+                prk.expectTrue(message === undefined || message.test(test.message), name + ': ' + test.message);
+            });
+            // Groups that ran a case: outcomes, crash, exit, hang (twice), half_receipt, hooks. One process each,
+            // and no second try. "no_setup" never starts one.
+            prk.expectEqual(prk.readTextFile(log).trim().split(/\r?\n/).length, 7);
+        }, {timeoutMs: 120000});
+
+        prk.addTest('js.native_group.filter_asks_only_for_selected_cases_' + language, () => {
+            // The case "crash" would take the group down, so "crash.after" passes only when it alone is requested.
+            const {exitCode, report} = runSample(language, ['--filter', 'crash.after'], './filter_log.txt');
+            prk.expectEqual(exitCode, 0);
+            prk.expectDeepEqual(report.tests.map((test) => [test.name, test.outcome]), [['crash.after', 'passed']]);
+        }, {timeoutMs: 120000});
+    }
+
+    prk.addTest('js.native_group.suite_reports_keep_the_counts', () => {
+        const run = (extra) => prk.runProcess({
+            program: '${prk_under_test}',
+            args: ['test', '--config', '${self_fixtures}/suite/native_group.json',
+                   '--var', 'work_dir=${work_dir}/native-group-js/suite',
+                   '--var', 'library=${work_dir}/native-group-js/' + build.output.replace('./', ''), ...extra],
+            env: {PRK_OFFLINE: '1'}, timeoutMs: 120000});
+        const entry = (name) => [
+            [name + '/works.starts the process', 'passed', 1], [name + '/works.fails twice', 'failed', 3],
+            [name + '/works.skips', 'skipped', 0], [name + '/works.checks nothing', 'failed', 0],
+            [name + '/works.shares the process', 'passed', 1], [name + '/crashes.before', 'failed', none],
+            [name + '/crashes.crash', 'failed', none], [name + '/no_count', 'passed', none],
+        ];
+        const json = run(['--json']);
+        prk.expectExitCode(json, 1);
+        const tests = JSON.parse(json.stdout).tests.map((test) => [test.name, test.outcome, test.assertions]);
+        prk.expectDeepEqual(tests.slice(0, 16), [...entry('lua'), ...entry('js')]);
+        prk.expectTrue(tests.slice(16).every(([, outcome, count]) => outcome === 'passed' && count === undefined));
+        prk.expectTrue(tests.length > 16, 'the entry after the crashes still runs');
+        const console = run([]);
+        prk.expectMatch(console.stdout, /^\[ PASS \] js\/works\.shares the process \(1 assertion, \d+ ticks\)$/m);
+        prk.expectMatch(console.stdout, /^\[ PASS \] js\/no_count \(\d+ ticks\)$/m);
+        const junit = run(['--reporter', 'junit']);
+        prk.expectMatch(junit.stdout, /name="shares the process" time="[0-9.]+" assertions="1"\/>/);
+        prk.expectMatch(junit.stdout, /name="js\/no_count" time="[0-9.]+"\/>/);
+    }, {timeoutMs: 120000});
+
+    const problems = {};
+    const tryGroup = (key, change) => {
+        try {
+            prk.addNativeGroup({library: build.output, export: 'group_cases', cases: ['never: ' + key], ...change});
+            problems[key] = 'accepted';
+        } catch (error) {
+            problems[key] = error.message;
+        }
+    };
+    tryGroup('none', {cases: []});
+    tryGroup('many', {cases: Array.from({length: 129}, (_, index) => 'case ' + index)});
+    tryGroup('twice', {cases: ['a', 'b', 'a']});
+    tryGroup('empty', {cases: ['a', '']});
+    tryGroup('long', {cases: ['x'.repeat(201)]});
+    tryGroup('newline', {cases: ['a\nb']});
+    tryGroup('nul', {cases: ['a\0b']});
+    tryGroup('surrogate', {cases: ['\ud800']});
+    tryGroup('number', {cases: [7]});
+    tryGroup('gap', {cases: ['a', , 'c']});
+    tryGroup('text', {cases: 'a'});
+    tryGroup('library', {library: ''});
+    tryGroup('export', {export: undefined});
+    const badTimeouts = [0, -0, -1, 0.5, 1.5, NaN, Infinity, -Infinity, 86400001, 9007199254740992, 1e19, 1e308, -1e308,
+                         '5', null, true, 5n, {}, [5]];
+    badTimeouts.forEach((timeoutMs, index) => tryGroup('timeout' + index, {timeoutMs}));
+    prk.describe('timeout_limits', () => {
+        const cases = ['starts the process'];
+        prk.addNativeGroup({library: build.output, export: 'group_cases', cases, timeoutMs: 86400000});
+        prk.describe('undefined', () => prk.addNativeGroup({library: build.output, export: 'group_cases', cases,
+                                                            timeoutMs: undefined}));
+    });
+    tryGroup('unknown', {case: 'a'});
+    prk.addTest('js.native_group.malformed_registrations_are_errors', () => {
+        prk.expectContains(problems.none, 'a group needs at least one case');
+        prk.expectContains(problems.many, 'at most 128 cases');
+        prk.expectContains(problems.twice, 'a case name is listed twice (case 3)');
+        prk.expectContains(problems.empty, 'a case name must not be empty (case 2)');
+        prk.expectContains(problems.long, 'not be longer than 200 bytes');
+        prk.expectContains(problems.newline, 'without control characters');
+        prk.expectContains(problems.nul, 'a case name must be a string without NUL');
+        prk.expectContains(problems.surrogate, 'must be UTF-8 text');
+        prk.expectContains(problems.number, 'a case name must be a string');
+        prk.expectContains(problems.gap, 'a case name must be a string');
+        prk.expectContains(problems.text, 'cases must be an array');
+        prk.expectContains(problems.library, 'library must not be empty');
+        prk.expectContains(problems.export, 'export must be a string');
+        badTimeouts.forEach((value, index) => prk.expectContains(
+            problems['timeout' + index], 'timeoutMs must be a positive integer up to one day', String(value)));
+        prk.expectContains(problems.unknown, "unknown option 'case'");
+    });
+}

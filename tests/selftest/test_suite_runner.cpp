@@ -187,12 +187,41 @@ void test_script_failure_count_and_process_contract(PrkTestContext* context, voi
     PRK_EXPECT(stale.size() == 1 && stale[0].message.starts_with("cannot clear old report"));
 }
 
+void test_carries_reported_assertion_counts(PrkTestContext* context, void*) {
+    FakeWorld world;
+    const TestSuiteServices services = make_fake_services(world);
+    const struct {
+        const char* member;
+        std::optional<std::uint64_t> count;
+    } reports[] = {
+        {"", std::nullopt},
+        {R"(,"assertions":0)", 0},
+        {R"(,"assertions":3)", 3},
+        {R"(,"assertions":18446744073709551615)", UINT64_MAX},
+        {R"(,"assertions":18446744073709551616)", std::nullopt},
+        {R"(,"assertions":-1)", std::nullopt},
+        {R"(,"assertions":1.5)", std::nullopt},
+        {R"(,"assertions":1e3)", std::nullopt},
+        {R"(,"assertions":"3")", std::nullopt},
+        {R"(,"assertions":null)", std::nullopt},
+    };
+    for (const auto& report : reports) {
+        world.files["/r"] =
+            R"({"tests":[{"name":"a","outcome":"passed","message":"")" + std::string(report.member) + "}]}";
+        std::string problem;
+        const std::vector<SuiteTestResult> results = read_suite_entry_report("e", "/r", services, problem);
+        PRK_EXPECT(problem.empty() && results.size() == 1 && results[0].outcome == PRK_OUTCOME_PASSED);
+        PRK_EXPECT(results.size() == 1 && results[0].assertion_count == report.count);
+    }
+}
+
 }  // namespace
 
 PrkStatus register_suite_runner_tests(PrkRegistry& registry) {
     const PrkTestCase test_cases[] = {
         {"suite.checks_exit_codes_and_output", &test_checks_exit_codes_and_output, nullptr},
         {"suite.script_failure_count_and_process_contract", &test_script_failure_count_and_process_contract, nullptr},
+        {"suite.carries_reported_assertion_counts", &test_carries_reported_assertion_counts, nullptr},
     };
     return register_test_cases(registry, test_cases);
 }

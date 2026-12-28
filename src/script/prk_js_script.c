@@ -346,6 +346,7 @@ void prk_destroy_js_script(PrkJsScript* script) {
         JS_FreeContext(script->context);
     }
     JS_FreeRuntime(script->runtime);
+    prk_release_script_groups(&script->native_groups);
     free(script);
 }
 

@@ -55,6 +55,9 @@ struct TestEntry {
     std::vector<std::string> skip_unless;  ///< `skip_unless`: paths that must exist, else the entry is skipped.
     std::vector<std::string> make_dirs;    ///< `make_dirs`: folders created before the entry starts.
     std::vector<std::string> clean_dirs;   ///< `clean_dirs`: work folders cleared before the entry starts.
+    bool is_parallel = false;              ///< `parallel`: may run beside other parallel entries (`--jobs`).
+    bool is_cwd_shared = false;            ///< `shares_cwd`: writes nothing that others in the same `cwd` use.
+    std::vector<std::string> resources;    ///< `resources`: entries with a common name run one by one, in order.
 };
 
 /** @brief One config variable: a single value, or candidate paths of which the first existing one wins. */

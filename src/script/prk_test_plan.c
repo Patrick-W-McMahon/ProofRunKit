@@ -60,6 +60,7 @@ struct PrkTestPlan {
     PrkPlannedTest** tests;
     size_t test_count;
     size_t test_capacity;
+    PrkTestContext* running_context; /**< Context of the running test, else NULL. Not owned. */
 };
 
 /** @brief Returns a malloc'd copy of @p text, or NULL. */
@@ -387,6 +388,10 @@ PrkStatus prk_add_planned_test(PrkTestPlan* plan, PrkRegistry* registry, const P
     return PRK_STATUS_OK;
 }
 
+void prk_set_planned_test_assertion_count(PrkTestPlan* plan, uint64_t assertion_count) {
+    prk_set_test_assertion_count(plan->running_context, assertion_count);
+}
+
 size_t prk_count_planned_tests(const PrkTestPlan* plan) {
     return plan == NULL ? 0 : plan->test_count;
 }
@@ -498,7 +503,9 @@ static void prk_run_planned_test(PrkTestContext* context, void* test_state) {
     if (test->skip_reason != NULL) {
         prk_skip_test(context, test->skip_reason);
     } else if (prk_start_suites(plan, chain, chain_length, context)) {
+        plan->running_context = context;
         prk_run_test_with_each_hooks(test, chain, chain_length, context);
+        plan->running_context = NULL;
     }
     prk_finish_suites(plan, chain, chain_length, context);
 }

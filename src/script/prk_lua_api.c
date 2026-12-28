@@ -39,8 +39,7 @@
 
 /* ------------------------------------------------------------------ error objects */
 
-/** @brief Raises an error object of @p type_name carrying @p message. Does not return. */
-static int prk_raise_lua_error_object(lua_State* state, const char* type_name, const char* message) {
+int prk_raise_lua_error_object(lua_State* state, const char* type_name, const char* message) {
     lua_createtable(state, 0, 1);
     lua_pushstring(state, message);
     lua_setfield(state, -2, "message");
@@ -79,8 +78,7 @@ static void prk_require_running_lua_test(lua_State* state, const char* function_
     }
 }
 
-/** @brief Raises a usage error unless the top-level script is loading. */
-static PrkLuaScript* prk_require_loading_lua_script(lua_State* state, const char* function_name) {
+PrkLuaScript* prk_require_loading_lua_script(lua_State* state, const char* function_name) {
     PrkLuaScript* const script = prk_find_lua_script(state);
     if (script->loading_registry == NULL || script->is_running_test) {
         luaL_error(state, "%s can only be called while the script loads, not inside a test", function_name);
@@ -635,6 +633,7 @@ int prk_open_lua_test_api(lua_State* state) {
     (void)prk_add_lua_process_api(state);
     (void)prk_add_lua_compile_api(state);
     (void)prk_add_lua_native_api(state);
+    (void)prk_add_lua_group_api(state);
 
     PrkLuaPreludeReader reader = {0};
     if (lua_load(state, &prk_read_lua_prelude_piece, &reader, "=prk", "t") != LUA_OK) {

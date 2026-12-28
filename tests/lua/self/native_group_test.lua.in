@@ -1,0 +1,85 @@
+-- Self-hosted: prk.add_native_group. The cases of the group below are real tests of this file. How failed, skipped and
+-- broken groups are reported is checked for Lua and JavaScript in tests/js/self/native_group_test.js.in. Skips when no
+-- C compiler is on PATH.
+
+local build = prk.compile{sources = "${native_group_source}", output = "./prk_group_fixture", kind = "shared_library",
+                          includes = "${config_dir}/include"}
+if build.outcome == "failed to start" then
+    prk.add_test("self.native_group.compiler_available", function() prk.skip_test(tostring(build.error)) end)
+    return
+end
+local library = build.output
+
+local hook_calls = 0
+prk.describe("native_group", function()
+    prk.before_each(function() hook_calls = hook_calls + 1 end)
+    prk.add_native_group{library = library, export = "group_cases", timeout_ms = 20000,
+                         cases = {"starts the process", "shares the process", "gr\u{fc}\u{df}e", "has a new context"}}
+end)
+
+prk.add_test("self.native_group.fixture_builds", function() prk.expect_exit_code(build, 0) end)
+
+-- Registration errors are ordinary load errors; they are caught here to compare the messages.
+local problems = {}
+local function try_group(key, change)
+    local options = {library = library, export = "group_cases", cases = {"never registered: " .. key}}
+    for name, value in pairs(change) do options[name] = value end
+    local ok, problem = pcall(prk.add_native_group, options)
+    problems[key] = ok and "accepted" or tostring(problem)
+end
+local many = {}
+for index = 1, 129 do many[index] = "case " .. index end
+try_group("none", {cases = {}})
+try_group("many", {cases = many})
+try_group("twice", {cases = {"a", "b", "a"}})
+try_group("empty", {cases = {"a", ""}})
+try_group("long", {cases = {("x"):rep(201)}})
+try_group("newline", {cases = {"a\nb"}})
+try_group("nul", {cases = {"a\0b"}})
+try_group("not_utf8", {cases = {"\xff"}})
+try_group("number", {cases = {7}})
+try_group("gap", {cases = {"a", nil, "c"}})
+try_group("map", {cases = {a = "b"}})
+try_group("text", {cases = "a"})
+try_group("no_library", {library = ""})
+try_group("export", {export = false})
+local bad_timeouts = {0, -1, 0.5, 1.5, 0 / 0, math.huge, -math.huge, 1e19, 86400001, math.maxinteger,
+                      math.mininteger, true, {}}
+for index, timeout in ipairs(bad_timeouts) do try_group("timeout" .. index, {timeout_ms = timeout}) end
+try_group("unknown", {case = "a"})
+
+prk.add_test("self.native_group.malformed_registrations_are_errors", function()
+    prk.expect_contains(problems.none, "a group needs at least one case")
+    prk.expect_contains(problems.many, "at most 128 cases")
+    prk.expect_contains(problems.twice, "a case name is listed twice (case 3)")
+    prk.expect_contains(problems.empty, "a case name must not be empty (case 2)")
+    prk.expect_contains(problems.long, "not be longer than 200 bytes")
+    prk.expect_contains(problems.newline, "without control characters")
+    prk.expect_contains(problems.nul, "a case name must be a string without NUL")
+    prk.expect_contains(problems.not_utf8, "must be UTF-8 text")
+    prk.expect_contains(problems.number, "a case name must be a string")
+    prk.expect_contains(problems.gap, "without gaps")
+    prk.expect_contains(problems.map, "without gaps")
+    prk.expect_contains(problems.text, "cases must be an array")
+    prk.expect_contains(problems.no_library, "library must not be empty")
+    prk.expect_contains(problems.export, "export must be a string")
+    for index in ipairs(bad_timeouts) do
+        prk.expect_contains(problems["timeout" .. index], "timeout_ms must be a positive integer up to one day")
+    end
+    prk.expect_contains(problems.unknown, "unknown option 'case'")
+end)
+
+prk.add_test("self.native_group.hooks_and_registration", function()
+    prk.expect_equal(hook_calls, 4, "before_each runs for every case")
+    local ok, problem = pcall(prk.add_native_group, {library = library, export = "group_cases", cases = {"late"}})
+    prk.expect_false(ok)
+    prk.expect_contains(tostring(problem), "while the script loads")
+end)
+
+prk.add_test("self.native_group.single_call_still_works", function()
+    -- A group export is an ordinary fixture export, so a wrong request through prk.call_native is refused by itself.
+    local result = prk.call_native{library = library, export = "group_cases", signature = "i32(inout_bytes)",
+                                   args = {"PRKGQ1 1\nskips\nend\n"}}
+    prk.expect_equal(result.status, "ok")
+    prk.expect_equal(result.value, 1, "the buffer is too small, so the request is refused")
+end)

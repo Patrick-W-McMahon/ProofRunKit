@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "description": "Fixture for tests/js/self/parallel_jobs_test.js.in. lua_partner and js_partner each wait until the other one has started, so both pass only when they overlap. The ordered group fails when its entries overlap or swap.",
+  "variables": { "meeting": "${work_dir}/meeting", "group": "${work_dir}/group", "marker": "${config_dir}/pass_fixture.js" },
+  "tests": [
+    { "name": "prepare", "command": ["${child}", "exit", "0"], "clean_dirs": ["${meeting}", "${group}"] },
+    { "name": "lua_partner", "run": "partner_fixture.lua.in", "template": true, "cwd": "${meeting}", "parallel": true, "shares_cwd": true },
+    { "name": "js_partner", "run": "partner_fixture.js.in", "template": true, "cwd": "${meeting}", "parallel": true, "shares_cwd": true },
+    { "name": "ordered_1", "command": ["${child}", "report", "${marker}", "one", "0"], "cwd": "${group}", "parallel": true, "resources": "group",
+      "expect_files": [ {"path": "one"}, {"path": "two", "exists": false} ] },
+    { "name": "ordered_2", "command": ["${child}", "report", "one", "two", "0"], "cwd": "${group}", "parallel": true, "resources": "group",
+      "expect_files": [ {"path": "two"}, {"path": "three", "exists": false} ] },
+    { "name": "failing", "command": ["${child}", "exit", "3"], "cwd": "${work_dir}", "parallel": true },
+    { "name": "skipped", "command": "${no_such_variable}", "parallel": true },
+    { "name": "ordered_3", "command": ["${child}", "report", "two", "three", "0"], "cwd": "${group}", "parallel": true, "resources": "group",
+      "expect_files": [ {"path": "three"} ] },
+    { "name": "last", "command": ["${child}", "exit", "0"] }
+  ]
+}

@@ -21,10 +21,12 @@ struct PrkRegistry {
     size_t capacity;
 };
 
-/** @brief Outcome channel for one running test body. Written only through prk_fail_test/prk_skip_test. */
+/** @brief Outcome channel for one running test body. Written only through the prk_*_test functions. */
 struct PrkTestContext {
     PrkOutcome outcome;
     char message[PRK_MESSAGE_CAPACITY];
+    int has_assertion_count;
+    uint64_t assertion_count;
 };
 
 /**

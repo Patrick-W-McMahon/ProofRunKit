@@ -82,6 +82,9 @@ Test logic stays in Lua and JavaScript test scripts. The configuration only says
 | `make_dirs` | Folder or folders created (with parents) before the entry starts, for example for report files. |
 | `clean_dirs` | Disposable folders to remove and recreate before running the entry. Each must resolve strictly below the suite's `work_dir`; the work directory itself is rejected. |
 | `expect_files` | File assertions applied after the process passes its exit-code and output checks. See below. |
+| `parallel` | `true`: this entry may run at the same time as neighbouring `parallel` entries when `--jobs` allows it. Default `false`. Not for `setup`. See [Running entries in parallel](#running-entries-in-parallel). |
+| `resources` | Name or names of things that only one entry may use at a time (`"database"`, `"port-8080"`). Needs `parallel`. |
+| `shares_cwd` | `true`: the entry writes nothing in its `cwd` that another entry uses. Needs `parallel`. |
 | `description` | Free text. |
 
 Relative paths in `run`, `command` (when they contain a separator), `cwd`, and `skip_unless` start at the config
@@ -104,6 +107,44 @@ JavaScript string literals by templates without escaping.
 
 `--var NAME=VALUE` sets or overrides any variable (repeatable). An entry that uses an unset variable is **skipped**
 with `needs ${name}`, so `prk test` without `--build-dir` still runs everything that does not need a build.
+
+## Running entries in parallel
+
+By default `prk test` runs one entry at a time. To run independent entries together, mark them and give a job count:
+
+```json
+{ "name": "unit.math", "run": "tests/math_test.lua", "parallel": true, "shares_cwd": true },
+{ "name": "unit.text", "run": "tests/text_test.js", "parallel": true, "shares_cwd": true },
+{ "name": "build.sample", "run": "tests/build_test.lua", "parallel": true,
+  "cwd": "${work_dir}/build-sample", "clean_dirs": "${work_dir}/build-sample" },
+{ "name": "db.create", "run": "tests/create_test.lua", "parallel": true, "shares_cwd": true, "resources": "db" },
+{ "name": "db.query", "run": "tests/query_test.lua", "parallel": true, "shares_cwd": true, "resources": "db" }
+```
+
+```powershell
+prk test --jobs 4
+```
+
+Both are needed: `--jobs` (1 to 64, default 1) changes nothing for unmarked entries, and marks change nothing without
+`--jobs`. An older `prk` rejects these keys as unknown.
+
+- **Every entry is its own process**, as always, with its own Lua or JavaScript state and its own report file. The tests
+  inside one entry still run one after another; split a script to run parts of it in parallel.
+- **An entry without `parallel` runs alone.** It waits for everything before it, and everything after it waits. `setup` steps
+  always run one at a time.
+- **Entries with a common name in `resources`** run one at a time, in file order. Use this for ordered groups too. A failure
+  does not stop the rest of the group.
+- **Some conflicts are found for you.** Two entries also run one at a time, in file order, when they have the same `cwd`
+  (unless both set `shares_cwd`), or when a `clean_dirs` folder or `report_file` of one is, or contains, a folder or
+  report of the other. An entry without `cwd` uses the config folder. Links are not followed.
+- **Everything else is your promise.** `prk` cannot see files that a command writes elsewhere, ports, databases, or global
+  settings. Give an entry that compiles its own `cwd`, because compilers write object files there, and never set `shares_cwd`
+  for it.
+- **Reports do not change.** Progress lines, results, counts, and the exit code are the same as with one job, in file order.
+  A line appears when its entry and all entries before it are done. Times are still per entry, so their sum can be more than
+  the time you waited.
+- **Time limits** start when an entry starts, not while it waits. Entries that share a processor take longer, so leave room in
+  `timeout_ms`.
 
 ## Results and exit codes
 

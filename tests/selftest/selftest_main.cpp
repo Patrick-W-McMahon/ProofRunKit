@@ -28,6 +28,8 @@ PrkStatus register_all_selftests(PrkRegistry& registry) {
         &prk::selftest::register_asm_driver_tests,         &prk::selftest::register_release_info_tests,
         &prk::selftest::register_update_command_tests,     &prk::selftest::register_suite_config_tests,
         &prk::selftest::register_suite_runner_tests,       &prk::selftest::register_junit_report_tests,
+        &prk::selftest::register_suite_parallel_tests,
+        &prk::selftest::register_native_group_tests,
     };
     for (const RegisterSuite register_suite : suites) {
         const PrkStatus status = register_suite(registry);

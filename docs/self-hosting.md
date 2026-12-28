@@ -46,9 +46,9 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 
 ## What is left
 
-1. The 34 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
+1. The 41 **Partly** cases stay in `proofrunkit_selftest` until scripts check their C++-only part too. Most of the
    remainder needs fakes (timeouts, failed starts, custom memory/instruction limits).
-2. The 52 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
+2. The 64 **Internal only** cases remain in `proofrunkit_selftest`; they need the C ABI or injected services.
 3. A new public function gets a prk script in `prk.tests.json` when scripts or the command line can reach it, and a
    C++ case only for the internals (CODE_STANDARDS.md).
 
@@ -57,10 +57,10 @@ internal case appears one by one in prk's combined summary, and `prk test` is th
 | Status | Cases | Where it runs now |
 | --- | ---: | --- |
 | Self-hosted | 89 | A prk script, or a `prk.tests.json` entry, checks the same behaviour. The C++ case was removed from `proofrunkit_selftest` (#96); the row below records what replaced it. |
-| Partly | 34 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
-| Internal only | 52 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
-| **In `proofrunkit_selftest` now** | **86** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
-| **Mapped in total** | **175** | Every case the C++ self-test had before #96, plus the cases added since (such as `junit.*`, #130). |
+| Partly | 41 | Still a C++ case in `proofrunkit_selftest`. The observable behaviour is also checked through prk; part of the case (limits, fakes, exact internals) is C++ only. |
+| Internal only | 64 | Still a C++ case in `proofrunkit_selftest`: pure internals, NULL checks, fakes, or injected services. |
+| **In `proofrunkit_selftest` now** | **105** | Partly + Internal only: every case in `proofrunkit_selftest --list`, run by `prk test` as `cpp.selftest`. |
+| **Mapped in total** | **194** | Every case the C++ self-test had before #96, plus the cases added since (such as `junit.*`, #130). |
 
 ## Case by case
 
@@ -85,6 +85,7 @@ the behaviour now.
 | `core.runner.name_selection_rules` | Self-hosted | tests/js/self/cli_test.js.in `runner.filter_selects_matching_names`; tests/lua/self/tags_test.lua |
 | `core.reporting.summary_adds_outcomes_without_mutating_input` | Partly | tests/js/self/cli_test.js.in (summary totals); immutability is a C API property. |
 | `core.reporting.outcome_and_status_names` | Partly | Outcome names are checked in every JSON report test; status names are C API only. |
+| `core.reporting.assertion_count_only_when_reported` | Partly | `js.native_group` checks all three formats with real groups; replacing and clearing a count between tests stays native. |
 | `cli.reporting.console_lines` | Self-hosted | tests/js/self/reporting_cli_test.js.in `reporting.console_lines` |
 | `cli.reporting.json_escaping` | Self-hosted | tests/js/self/cli_test.js.in `runner.json_escapes_round_trip`; tests/lua/self/reports_test.lua `messages_are_escaped` |
 | `cli.reporting.json_report_document` | Self-hosted | tests/lua/self/reports_test.lua `json.*`; tests/js/self/cli_test.js.in (JSON.parse of the whole document) |
@@ -223,6 +224,14 @@ the behaviour now.
 | `update.refuses_unverified_update` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
 | `update.reports_lookup_failures` | Internal only | Pure helpers and the command through fake HTTP; a real run needs the network, which tests never use. |
 | `update.version_reports_release` | Partly | tests/js/self/cli_test.js.in `cli.version_line_in_every_spelling` (offline line); the release line needs fake HTTP. |
+| `suite.parallel.runs_one_at_a_time_by_default` | Partly | `self.parallel_jobs` checks that marked entries do not overlap without `--jobs`. Threads and exact starts stay native. |
+| `suite.parallel.overlaps_up_to_the_job_count` | Partly | `self.parallel_jobs`: a Lua and a JavaScript entry pass only while both run. The upper limit needs fakes. |
+| `suite.parallel.reports_in_file_order` | Partly | `self.parallel_jobs` checks names, order, and counts with a failure and a skip. The late first entry and the timeout need fakes. |
+| `suite.parallel.unmarked_entry_runs_alone` | Internal only | Needs to see when each process starts and ends. |
+| `suite.parallel.resource_group_runs_in_order` | Partly | `self.parallel_jobs`: each entry of a group checks what the ones before it left behind. |
+| `suite.parallel.finds_folder_conflicts` | Internal only | Pure rules on paths. |
+| `suite.parallel.exception_ends_the_batch` | Internal only | Needs an item that throws. |
+| `suite.parallel.parses_settings` | Partly | `self.parallel_jobs` checks a bad `--jobs` value; the other messages stay native. |
 | `suite.parses_full_config` | Partly | The main suite and the nested `self.full_config` fixture exercise the schema: explicit runner, build-relative work directory, expected nonzero setup, default and overridden environment, working-directory creation, and one filtered report from two templated scripts. Direct field decoding remains native. |
 | `suite.rejects_invalid_configs` | Partly | tests/js/self/reporting_cli_test.js.in `suite.config_and_usage_errors` (unknown key, exit 4); `self.config_contract` also verifies parser diagnostics for malformed JSON, invalid roots and schema versions, missing or empty commands, duplicate or invalid names, unknown keys, out-of-range exits, and wrong field types. Direct C++ parser and name-helper checks remain. |
 | `suite.expands_variables` | Partly | Every `${...}` in prk.tests.json and the template fixture; `self.config_contract` checks literal dollar escapes and diagnostics for a malformed expression. |
@@ -231,6 +240,7 @@ the behaviour now.
 | `suite.parses_test_command` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.json_report_and_list`, `suite.config_and_usage_errors`; prk.tests.json `smoke.prk_help_test` |
 | `suite.runs_script_entries` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.runs_a_config_with_one_combined_summary`; every `run` entry of prk.tests.json |
 | `suite.checks_exit_codes_and_output` | Partly | tests/js/self/reporting_cli_test.js.in checks real CLI exit-code mismatches, stdout/stderr assertions, bad regexes, and a failed process start in the suite JSON report. `self.timeout_contract` exercises a real command timeout and verifies that the following command still runs. The native test still checks exact injected timing and simulated timeout handling. |
+| `suite.carries_reported_assertion_counts` | Partly | `js.native_group.suite_reports_keep_the_counts` checks real nested runs; malformed numbers stay native. |
 | `suite.skips_and_templates` | Self-hosted | tests/js/self/reporting_cli_test.js.in (needs_build skip, template fixture); prk.tests.json template entries |
 | `suite.reads_child_reports` | Self-hosted | Every `run` entry with exit 0 is read from its child JSON report. |
 | `suite.runs_setup_then_selected_tests` | Self-hosted | tests/js/self/reporting_cli_test.js.in `suite.setup_failure_stops_the_run`, `suite.json_report_and_list` |
@@ -244,3 +254,12 @@ the behaviour now.
 | `junit.converts_seconds_to_milliseconds` | Internal only | Pure helper; real times only show up as entry timings. |
 | `junit.requires_report_file_with_junit` | Partly | `junit.config_needs_report_file` and `junit.config_rejects_stray_report_file` check both config errors (exit 4); the other invalid values stay native. |
 | `junit.runner_reads_junit_reports` | Partly | `junit.failure_contract` runs missing, malformed, and empty reports, a wrong exit code, and an unset variable through a real `prk test`; stale-report removal failures and duplicate names need fakes. |
+| `native_group.both_ends_agree` | Internal only | The fixture side of `prk_group.h` against the parent side. |
+| `native_group.largest_group_fits` | Internal only | 128 cases with the longest names, messages, and counts fit into the buffer. |
+| `native_group.refuses_every_damaged_receipt` | Internal only | A receipt cut at any byte, with a missing or repeated line, or with inconsistent fields. |
+| `native_group.fixture_refuses_bad_requests_before_running` | Internal only | Malformed requests and case lists; no case runs. |
+| `native_group.reports_every_end_of_the_call` | Internal only | Fake runner: timeout, crash, failed start, short or wrong responses, and refusals. |
+| `native_group.bad_names_start_no_process` | Internal only | Bad, repeated, and too many names, including malformed UTF-8. |
+| `native_group.script_group_runs_once_and_keeps_its_result` | Internal only | Fake runner: one process, also after a timeout; counts only with a checked receipt. |
+| `native_group.script_group_obeys_the_test_deadline` | Internal only | Fake clock: the time left in the starting test limits the process. |
+| `native_group.script_group_does_not_start_without_a_ready_test` | Internal only | Hooks that fail or skip every test. |

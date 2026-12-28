@@ -42,6 +42,7 @@ struct SuiteTestResult {
     PrkOutcome outcome = PRK_OUTCOME_PASSED;  ///< Final outcome.
     std::string message;                      ///< Failure or skip reason; "" when passed.
     std::uint64_t elapsed_ms = 0;             ///< Wall-clock time (the whole entry for entry results).
+    std::optional<std::uint64_t> assertion_count = std::nullopt;  ///< Only when the child report has a count.
 };
 
 /** @brief Resolved values a run needs. */
@@ -50,12 +51,19 @@ struct SuiteRunSettings {
     std::string config_dir;   ///< Absolute folder of the config; relative paths start here.
     std::string work_dir;     ///< Absolute folder for templates and child reports.
     std::string name_filter;  ///< Run only test entries whose name contains this; setup always runs.
+    std::size_t jobs = 1;     ///< Most entries that run at the same time (`--jobs`); only `parallel` ones do.
 };
 
 /**
  * @brief Runs @p config: every setup step (stopping at the first failure), then every selected test entry.
+ *
+ * Entries run one at a time in file order. With settings.jobs above 1, neighbouring `parallel` entries run together
+ * when they do not conflict (entry_claims.hpp). An entry without `parallel` waits for all entries before it and runs
+ * alone. The results and the progress lines are in file order either way. A failure stops no other entry.
+ *
  * @param config Parsed configuration. @param settings Resolved variables and folders.
  * @param services Process runner and file access. @param progress Receives one line per entry.
+ *        With jobs above 1, the services are called from several threads at once and must allow that.
  * @return Combined results in order; each entry adds its own tests ("<entry>/<test>") and/or one entry result.
  */
 [[nodiscard]] std::vector<SuiteTestResult> run_test_suite(const TestConfig& config, const SuiteRunSettings& settings,

@@ -1,0 +1,46 @@
+// Self-hosted: `prk test --jobs` end to end. prk runs a nested suite (fixtures/suite/parallel.json) whose Lua and
+// JavaScript entries can only both pass while they overlap. The scheduling rules one by one are in the C++ cases
+// suite.parallel.*.
+
+prk.describe('suite_parallel', () => {
+    const names = [
+        'prepare', 'lua_partner/partner.lua_meets_js', 'js_partner/partner.js_meets_lua', 'ordered_1', 'ordered_2',
+        'failing', 'skipped', 'ordered_3', 'last',
+    ];
+
+    function runSuite(extra, folder) {
+        return prk.runProcess({
+            program: './proofrunkit',
+            args: ['test', '--json', '--config', '${self_fixtures}/suite/parallel.json',
+                   '--var', 'child=${selftest_dir}/prk_spawn_child${exe}', '--var', 'work_dir=${work_dir}/' + folder,
+                   ...extra],
+            env: {PRK_OFFLINE: '1'}, timeoutMs: 120000,
+        });
+    }
+
+    function readOutcomes(result) {
+        prk.expectExitCode(result, 1);  // The entry named "failing".
+        const report = JSON.parse(result.stdout);
+        prk.expectDeepEqual(report.tests.map((test) => test.name), names);
+        return {summary: report.summary, outcomes: report.tests.map((test) => test.outcome)};
+    }
+
+    prk.addTest('marked_entries_overlap', () => {
+        const run = readOutcomes(runSuite(['--jobs', '3', '--var', 'rounds=1500'], 'parallel-jobs-3'));
+        prk.expectDeepEqual(run.summary, {total: 9, passed: 7, failed: 1, skipped: 1});
+        prk.expectDeepEqual(run.outcomes, ['passed', 'passed', 'passed', 'passed', 'passed', 'failed', 'skipped',
+                                           'passed', 'passed']);
+    });
+
+    prk.addTest('default_is_one_at_a_time', () => {
+        const run = readOutcomes(runSuite(['--var', 'rounds=2'], 'parallel-jobs-1'));
+        prk.expectDeepEqual(run.outcomes, ['passed', 'failed', 'passed', 'passed', 'passed', 'failed', 'skipped',
+                                           'passed', 'passed']);
+    });
+
+    prk.addTest('job_count_is_checked', () => {
+        const result = prk.runProcess({program: './proofrunkit', args: ['test', '--jobs', '0']});
+        prk.expectExitCode(result, 2);
+        prk.expectContains(result.stderr, '--jobs needs a whole number from 1 to 64');
+    });
+});

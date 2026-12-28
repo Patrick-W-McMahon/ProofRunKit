@@ -21,6 +21,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+find_package(Threads REQUIRED) # `prk test --jobs`
 include(ProofRunKitWarnings)
 include(ProofRunKitCycleCounter)
 
@@ -49,7 +50,7 @@ else()
 endif()
 add_library(prk_process STATIC src/process/prk_process.c src/process/prk_environment_variable.c
     ${_prk_process_adapter})
-target_link_libraries(prk_process PUBLIC prk_core)
+target_link_libraries(prk_process PUBLIC prk_core Threads::Threads)
 prk_apply_project_warnings(prk_process)
 
 # ------------------------------------------------------- native library fixtures (#136)
@@ -61,6 +62,7 @@ add_library(prk_native STATIC
     src/native/prk_native_invoke.c
     src/native/prk_native_execute.c
     src/native/prk_native_client.c
+    src/native/prk_native_group.c
     src/native/prk_native_runner.c)
 target_include_directories(prk_native PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/native")
 target_link_libraries(prk_native PUBLIC prk_core prk_process PRIVATE ${CMAKE_DL_LIBS})
@@ -93,7 +95,10 @@ add_library(prk_script STATIC
     src/script/prk_js_api.c
     src/script/prk_js_script.c
     src/script/prk_lua_native.c
-    src/script/prk_js_native.c)
+    src/script/prk_js_native.c
+    src/script/prk_script_group.c
+    src/script/prk_lua_group.c
+    src/script/prk_js_group.c)
 target_link_libraries(prk_script PUBLIC prk_core prk_process prk_drivers prk_native PRIVATE prk_lua prk_quickjs)
 prk_apply_project_warnings(prk_script)
 
@@ -111,7 +116,9 @@ add_library(prk_frontend STATIC
     src/cpp/update/update_command.cpp
     src/cpp/suite/test_command.cpp
     src/cpp/suite/test_command_line.cpp
+    src/cpp/suite/entry_claims.cpp
     src/cpp/suite/junit_report.cpp
+    src/cpp/suite/parallel_schedule.cpp
     src/cpp/suite/test_config.cpp
     src/cpp/suite/test_entry_runner.cpp
     src/cpp/suite/test_suite.cpp

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "description": "Fixture for tests/js/self/native_group_test.js.in: groups of native cases inside `prk test` entries. ${library} is built by the test. Every entry has its own process, so a broken group must not touch the next entry.",
+  "tests": [
+    { "name": "lua", "run": "native_group_fixture.lua.in", "template": true, "cwd": "${work_dir}/lua", "make_dirs": "${work_dir}/lua" },
+    { "name": "js", "run": "native_group_fixture.js.in", "template": true, "cwd": "${work_dir}/js", "make_dirs": "${work_dir}/js" },
+    { "name": "last", "run": "pass_fixture.js" }
+  ]
+}

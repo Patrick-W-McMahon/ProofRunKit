@@ -181,6 +181,63 @@ void test_js_process_timeout_is_capped_by_test(PrkTestContext* context, void*) {
     PRK_EXPECT(fake.spawn_count == 1 && fake.timeout_ms > 0 && fake.timeout_ms <= 300);
 }
 
+/** @brief Runs prk.compile or prk.assemble once inside a test, with @p extra appended to valid options. */
+std::unique_ptr<JsProcessRun> run_js_driver(bool is_compile, const std::string& extra, FakeProcessRunner& fake,
+                                            const char* test_options = "") {
+    const std::string call = is_compile ? "prk.compile({sources: 'a.c', output: 'a', compiler: 'gcc'"
+                                        : "prk.assemble({source: 'a.s', output: 'a.o', assembler: 'gas'";
+    return load_and_run_js("prk.addTest('t', () => { " + call + extra + "}); }" + test_options + ");\n",
+                           fake.make_runner());
+}
+
+void test_js_drivers_refuse_bad_timeouts(PrkTestContext* context, void*) {
+    const char* const bad_values[] = {
+        "NaN", "Infinity", "-Infinity", "0", "-0", "-1", "0.5", "1.5", "86399999.5", "86400000.5", "86400001",
+        "4294967297", "9007199254740992", "9223372036854775808", "18446744073709551616", "1e308", "-1e308",
+        "Number.MIN_VALUE", "null", "true", "'5'", "5n", "[5]", "{}",
+    };
+    for (const bool is_compile : {true, false}) {
+        const std::string expected = std::string(is_compile ? "prk.compile" : "prk.assemble") +
+                                     ": timeoutMs must be a positive integer up to one day";
+        for (const char* const value : bad_values) {
+            FakeProcessRunner fake;
+            const auto run = run_js_driver(is_compile, std::string(", timeoutMs: ") + value, fake);
+            const bool is_refused = run->results.size() == 1 && run->results[0].outcome == PRK_OUTCOME_FAILED &&
+                                    contains_text(run->message(0), expected) && fake.spawn_count == 0;
+            if (!is_refused) {
+                prk_fail_test(context, (expected + " was not reported for " + value).c_str());
+            }
+        }
+    }
+}
+
+void test_js_drivers_pass_valid_timeouts(PrkTestContext* context, void*) {
+    const struct {
+        const char* option;
+        std::uint64_t timeout_ms;
+    } cases[] = {
+        {"", PRK_PROCESS_DEFAULT_TIMEOUT_MS},
+        {", timeoutMs: undefined", PRK_PROCESS_DEFAULT_TIMEOUT_MS},
+        {", timeoutMs: 1", 1},
+        {", timeoutMs: 2.0", 2},
+        {", timeoutMs: 86399999", PRK_PROCESS_MAX_TIMEOUT_MS - 1},
+        {", timeoutMs: 86400000", PRK_PROCESS_MAX_TIMEOUT_MS},
+    };
+    for (const bool is_compile : {true, false}) {
+        for (const auto& entry : cases) {
+            FakeProcessRunner fake;
+            const auto run = run_js_driver(is_compile, entry.option, fake);
+            PRK_EXPECT(run->results.size() == 1 && run->results[0].outcome == PRK_OUTCOME_PASSED);
+            PRK_EXPECT(fake.spawn_count == 1 && fake.timeout_ms == entry.timeout_ms);
+        }
+        for (const char* const option : {"", ", timeoutMs: 86400000"}) {
+            FakeProcessRunner capped;
+            (void)run_js_driver(is_compile, option, capped, ", {timeoutMs: 300}");
+            PRK_EXPECT(capped.spawn_count == 1 && capped.timeout_ms > 0 && capped.timeout_ms <= 300);
+        }
+    }
+}
+
 void test_process_failures_show_tool_output(PrkTestContext* context, void*) {
     FakeProcessRunner fake;
     fake.exit_code = 2;
@@ -209,6 +266,8 @@ PrkStatus register_script_process_api_tests(PrkRegistry& registry) {
         {"script_process.caps_timeout_to_the_test", &test_caps_script_process_timeout, nullptr},
         {"script_process.lua_failures_are_clear", &test_lua_process_failures_are_clear, nullptr},
         {"script_process.js_timeout_is_capped_by_test", &test_js_process_timeout_is_capped_by_test, nullptr},
+        {"script_process.js_drivers_refuse_bad_timeouts", &test_js_drivers_refuse_bad_timeouts, nullptr},
+        {"script_process.js_drivers_pass_valid_timeouts", &test_js_drivers_pass_valid_timeouts, nullptr},
         {"script_process.failures_show_tool_output", &test_process_failures_show_tool_output, nullptr},
     };
     return register_test_cases(registry, test_cases);

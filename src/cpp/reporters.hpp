@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -29,6 +30,7 @@ struct RecordedTestResult {
     PrkOutcome outcome;           ///< Final outcome.
     std::string message;          ///< Failure or skip message; empty when passed.
     std::uint64_t elapsed_ticks;  ///< Ticks from the injected clock.
+    std::optional<std::uint64_t> assertion_count = std::nullopt;  ///< Only when the test reported a count.
 };
 
 /**
@@ -39,7 +41,8 @@ struct RecordedTestResult {
 [[nodiscard]] RecordedTestResult record_test_result(const PrkTestResult& result);
 
 /**
- * @brief Formats one console line, e.g. "[ PASS ] core.registry.counts (120 ticks)". Pure function.
+ * @brief Formats one console line, e.g. "[ PASS ] core.registry.counts (120 ticks)", or "(2 assertions, 120 ticks)"
+ *        when the test reported a count. Pure function.
  * @param result Result to format.
  * @return Line without a trailing newline.
  */

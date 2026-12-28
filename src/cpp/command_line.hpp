@@ -56,6 +56,7 @@ struct CommandLineOptions {
     std::string suite_config_path;       ///< test --config FILE; "" = prk.tests.json in the current folder (#82)
     std::string suite_build_dir;         ///< test --build-dir DIR: the ${build_dir} variable (#82)
     std::vector<std::string> suite_variables;  ///< test --var NAME=VALUE (repeatable) (#82)
+    std::size_t suite_jobs = 1;                ///< test --jobs N: most `parallel` entries at the same time
 };
 
 /** @brief Result of parsing: either options or a usage error message. */

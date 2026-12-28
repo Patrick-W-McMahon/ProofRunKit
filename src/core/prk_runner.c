@@ -37,6 +37,13 @@ void prk_skip_test(PrkTestContext* context, const char* reason) {
     store_context_message(context, reason);
 }
 
+void prk_set_test_assertion_count(PrkTestContext* context, uint64_t assertion_count) {
+    if (context != NULL) {
+        context->has_assertion_count = 1;
+        context->assertion_count = assertion_count;
+    }
+}
+
 int prk_is_test_name_selected(const char* test_name, const char* name_filter) {
     if (test_name == NULL) {
         return 0;
@@ -66,11 +73,14 @@ static PrkTestResult run_one_test_case(const PrkRegisteredTestCase* entry, const
                                        PrkTestContext* context) {
     context->outcome = PRK_OUTCOME_PASSED;
     context->message[0] = '\0';
+    context->has_assertion_count = 0;
+    context->assertion_count = 0;
     const uint64_t started_ticks = read_injected_clock(clock);
     entry->body(context, entry->user_state);
     const uint64_t finished_ticks = read_injected_clock(clock);
     const PrkTestResult result = {entry->name, context->outcome, context->message,
-                                  finished_ticks >= started_ticks ? finished_ticks - started_ticks : 0};
+                                  finished_ticks >= started_ticks ? finished_ticks - started_ticks : 0,
+                                  context->has_assertion_count, context->assertion_count};
     return result;
 }
 

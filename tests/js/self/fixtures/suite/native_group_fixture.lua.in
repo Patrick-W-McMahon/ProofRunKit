@@ -1,0 +1,9 @@
+-- Used by native_group.json. The first group works, the second one crashes.
+prk.describe("works", function()
+    prk.add_native_group{library = "${library}", export = "group_cases",
+                         cases = {"starts the process", "fails twice", "skips", "checks nothing", "shares the process"}}
+end)
+prk.describe("crashes", function()
+    prk.add_native_group{library = "${library}", export = "group_crash", cases = {"before", "crash"}}
+end)
+prk.add_test("no_count", function() prk.expect_true(true) end)

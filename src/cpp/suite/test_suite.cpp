@@ -4,10 +4,14 @@
  */
 #include "test_suite.hpp"
 
+#include <algorithm>
+#include <charconv>
 #include <map>
 
 #include "cpp/update/json_reader.hpp"
+#include "entry_claims.hpp"
 #include "junit_report.hpp"
+#include "parallel_schedule.hpp"
 
 namespace prk {
 
@@ -19,6 +23,18 @@ PrkOutcome parse_outcome_name(const std::string& name) {
         return PRK_OUTCOME_PASSED;
     }
     return name == "skipped" ? PRK_OUTCOME_SKIPPED : PRK_OUTCOME_FAILED;
+}
+
+/** @brief Reads the "assertions" member of a test. Anything but a plain whole number counts as not reported. */
+std::optional<std::uint64_t> read_assertion_count(const JsonValue& test) {
+    const JsonValue* const member = test.find_member("assertions");
+    if (member == nullptr || member->kind != JsonValue::Kind::Number) {
+        return std::nullopt;
+    }
+    std::uint64_t count = 0;
+    const char* const end = member->text.data() + member->text.size();
+    const auto [stop, error] = std::from_chars(member->text.data(), end, count);
+    return error == std::errc() && stop == end ? std::optional(count) : std::nullopt;
 }
 
 /** @brief Counts results by outcome for the progress line. */
@@ -49,6 +65,40 @@ void write_first_problem(const std::vector<SuiteTestResult>& results, std::ostre
     }
 }
 
+/** @brief Ends an entry's progress line and adds its results to the run. */
+void add_entry_results(const std::vector<SuiteTestResult>& results, std::ostream& progress,
+                       std::vector<SuiteTestResult>& combined) {
+    progress << summarize_entry_results(results) << '\n';
+    write_first_problem(results, progress);
+    combined.insert(combined.end(), results.begin(), results.end());
+}
+
+/** @brief Runs neighbouring `parallel` entries on up to settings.jobs threads; reports them in file order. */
+void run_parallel_group(const std::vector<const TestEntry*>& entries, const TestConfig& config,
+                        const SuiteRunSettings& settings, const TestSuiteServices& services, std::ostream& progress,
+                        std::vector<SuiteTestResult>& combined) {
+    std::vector<SuiteEntryClaims> claims;
+    for (const TestEntry* entry : entries) {
+        claims.push_back(collect_entry_claims(*entry, settings, services));
+    }
+    std::vector<std::vector<SuiteTestResult>> results(entries.size());
+    ParallelBatch batch;
+    batch.count = entries.size();
+    batch.jobs = settings.jobs;
+    batch.must_follow = [&](std::size_t earlier, std::size_t later) {
+        return has_claim_conflict(claims[earlier], claims[later]);
+    };
+    batch.run = [&](std::size_t index) {
+        results[index] = run_test_entry(*entries[index], config, settings, services);
+    };
+    batch.report = [&](std::size_t index) {
+        progress << entries[index]->name << " ... ";
+        add_entry_results(results[index], progress, combined);
+        progress << std::flush;
+    };
+    run_parallel_batch(batch);
+}
+
 }  // namespace
 
 std::vector<SuiteTestResult> read_suite_entry_report(const std::string& entry_name, const std::string& report_path,
@@ -75,7 +125,7 @@ std::vector<SuiteTestResult> read_suite_entry_report(const std::string& entry_na
             return {};
         }
         results.push_back(SuiteTestResult{entry_name + "/" + name, parse_outcome_name(outcome),
-                                          test.read_string_member("message"), 0});
+                                          test.read_string_member("message"), 0, read_assertion_count(test)});
     }
     return results;
 }
@@ -128,15 +178,23 @@ std::vector<SuiteTestResult> run_test_suite(const TestConfig& config, const Suit
             }
         }
     }
+    std::vector<const TestEntry*> selected;
     for (const TestEntry& entry : config.tests) {
-        if (!settings.name_filter.empty() && entry.name.find(settings.name_filter) == std::string::npos) {
+        if (settings.name_filter.empty() || entry.name.find(settings.name_filter) != std::string::npos) {
+            selected.push_back(&entry);
+        }
+    }
+    for (auto next = selected.begin(); next != selected.end();) {
+        const auto is_serial = [](const TestEntry* entry) { return !entry->is_parallel; };
+        const auto group_end = settings.jobs > 1 ? std::find_if(next, selected.end(), is_serial) : next;
+        if (group_end - next > 1) {
+            run_parallel_group({next, group_end}, config, settings, services, progress, combined);
+            next = group_end;
             continue;
         }
+        const TestEntry& entry = **next++;
         progress << entry.name << " ... " << std::flush;
-        std::vector<SuiteTestResult> results = run_test_entry(entry, config, settings, services);
-        progress << summarize_entry_results(results) << '\n';
-        write_first_problem(results, progress);
-        combined.insert(combined.end(), results.begin(), results.end());
+        add_entry_results(run_test_entry(entry, config, settings, services), progress, combined);
     }
     return combined;
 }

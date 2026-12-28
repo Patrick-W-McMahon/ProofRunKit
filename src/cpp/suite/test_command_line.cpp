@@ -4,6 +4,8 @@
  */
 #include "test_command_line.hpp"
 
+#include <charconv>
+#include <system_error>
 #include <utility>
 
 #include "test_config.hpp"
@@ -12,9 +14,22 @@ namespace prk {
 
 namespace {
 
+constexpr std::size_t kMaximumSuiteJobs = 64;
+
 /** @brief Builds a parse result that carries only an error. */
 CommandLineParseResult make_suite_error(std::string message) {
     return CommandLineParseResult{CommandLineOptions{}, std::move(message)};
+}
+
+/** @brief Reads the value of --jobs: 1 to 64, digits only. */
+bool read_job_count(std::string_view value, std::size_t& out_jobs) {
+    std::size_t jobs = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), jobs);
+    if (error != std::errc() || end != value.data() + value.size() || jobs < 1 || jobs > kMaximumSuiteJobs) {
+        return false;
+    }
+    out_jobs = jobs;
+    return true;
 }
 
 /** @brief Applies one option that takes a value; returns "" or the usage error. */
@@ -32,6 +47,11 @@ std::string apply_suite_option(std::string_view option, std::string_view value, 
             return "--var needs NAME=VALUE (got '" + std::string(value) + "')";
         }
         options.suite_variables.emplace_back(value);
+    } else if (option == "--jobs") {
+        if (!read_job_count(value, options.suite_jobs)) {
+            return "--jobs needs a whole number from 1 to " + std::to_string(kMaximumSuiteJobs) + " (got '" +
+                   std::string(value) + "')";
+        }
     } else if (option == "--filter") {
         options.name_filter = std::string(value);
     } else if (option == "--json-file") {
@@ -52,7 +72,7 @@ std::string apply_suite_option(std::string_view option, std::string_view value, 
 bool is_suite_option_with_value(std::string_view argument) {
     return argument == "--config" || argument == "--build-dir" || argument == "--var" || argument == "--filter" ||
            argument == "--json-file" || argument == "--junit-file" || argument == "--format" ||
-           argument == "--reporter";
+           argument == "--reporter" || argument == "--jobs";
 }
 
 }  // namespace
@@ -100,6 +120,7 @@ std::string format_suite_help_text(std::string_view program_name) {
            "      --build-dir DIR     Set ${build_dir} (relative to the current folder).\n"
            "      --var NAME=VALUE    Set or override a variable (repeatable).\n"
            "      --filter TEXT       Run only test entries whose name contains TEXT (setup always runs).\n"
+           "      --jobs N            Run up to N entries marked \"parallel\" at the same time (1-64, default 1).\n"
            "      --list              List the setup steps and test entries without running them.\n"
            "      --reporter FORMAT   Combined result format on stdout: console (default), json, or junit.\n"
            "      --json              Same as --reporter json.\n"

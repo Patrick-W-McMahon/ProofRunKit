@@ -61,6 +61,7 @@ instead.
 | `tests[].outcome` | string | `"passed"`, `"failed"`, or `"skipped"`. |
 | `tests[].elapsed_ticks` | integer | Time spent in the test, in ticks of the run's clock (the CPU cycle counter for `prk`). Use it to compare tests within one run, not as seconds. |
 | `tests[].message` | string | Failure or skip message (may contain newlines and a stack traceback). Empty when the test passed. |
+| `tests[].assertions` | integer | Assertions the test made. Only present when they were counted, as in [native groups](native-fixtures.md#groups-several-named-cases-in-one-process). A missing field means "not counted", not zero. |
 
 The JSON is UTF-8. Control characters are escaped as `\uXXXX`.
 
@@ -85,6 +86,8 @@ The layout is the common Jenkins/Ant JUnit format, which most CI systems and tes
   </testsuite>
 </testsuites>
 ```
+
+A `<testcase>` also has an `assertions` attribute when its assertions were counted.
 
 | Item | Mapping |
 | --- | --- |

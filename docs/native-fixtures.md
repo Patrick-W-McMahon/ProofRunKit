@@ -100,6 +100,96 @@ Every status other than `ok` is a failure, never a pass:
 | `crash` | The runner ended without a response, for example because the fixture crashed. |
 | `runner_failed` | The isolated runner could not be started or received a malformed request. |
 
+## Groups: several named cases in one process
+
+Each `prk.call_native` starts a process of its own. When a library has many small checks, it can export them as a
+group instead: one isolated process runs the requested cases, and every case is still a test of its own in the report.
+A group is opt-in and changes nothing for single calls.
+
+The fixture includes `proofrunkit/prk_group.h`, a dependency-free C99 / C++ header, and lists its cases:
+
+```c
+#include "proofrunkit/prk_group.h"
+
+PRK_GROUP_TEST(adds) {
+    PRK_GROUP_EXPECT(add(2, 3) == 5);
+}
+
+PRK_GROUP_TEST(prints) {
+    PRK_GROUP_SKIP("needs a printer");
+}
+
+static const PrkGroupCase cases[] = {PRK_GROUP_CASE("adds", adds), PRK_GROUP_CASE("prints", prints)};
+PRK_GROUP_EXPORT(math_cases, cases)
+```
+
+The script names the cases, once and while it loads. This registers the tests `math.adds` and `math.prints`:
+
+```lua
+prk.describe("math", function()
+    prk.add_native_group{library = library, export = "math_cases", cases = {"adds", "prints"}, timeout_ms = 5000}
+end)
+```
+
+```js
+prk.describe('math', () => {
+    prk.addNativeGroup({library, export: 'math_cases', cases: ['adds', 'prints'], timeoutMs: 5000});
+});
+```
+
+| Option | Meaning |
+| --- | --- |
+| `library`, `export` | Required, as for a single call. There is no `signature`: a group is always `i32(inout_bytes)`. |
+| `cases` | Required. 1 to 128 different names of 1 to 200 bytes: UTF-8 without control characters. Listed cases that the script does not name are not run. |
+| `timeout_ms` / `timeoutMs` | Whole number from 1 to 86400000 (one day). Time limit of each test, and so of the whole group. Without it the group has 10000 ms, or less when `--timeout` is shorter. |
+
+Inside a case:
+
+| Macro | Effect |
+| --- | --- |
+| `PRK_GROUP_EXPECT(condition)` | Counts an assertion. When it is false the case has failed, but goes on. |
+| `PRK_GROUP_REQUIRE(condition)` | The same, but returns from the function when it is false. |
+| `PRK_GROUP_SKIP(reason)` | Returns from the function and skips the case. |
+
+A failed assertion is reported with file name, line, and the text of the condition. The values are not shown.
+
+How it runs and what counts:
+
+- The first test of the group that runs starts the process, so its time includes the whole group. The other tests
+  report their own case from the same result. Cases run one after the other, in the order of `cases`.
+- With `--filter` or tags, only the selected cases are requested.
+- Every case starts with a new context. Global state of the library is shared by the cases of one process.
+- A failure is final: a skip before or after it does not hide it. A case without any assertion fails.
+- A C++ exception that leaves a case fails that case, and the next one runs.
+- The fixture checks the whole request before it runs anything. An unknown or repeated name runs no case.
+- Results count only when the receipt names every requested case, in order, with consistent counts and an end mark.
+  Otherwise **every** test of the group fails with the reason, for example `timeout`, `crash`, `unknown_case`,
+  `fixture_rejected`, or `invalid_receipt`. Nothing passes, nothing is skipped, and the group is not started again.
+- A crash, a hang, or `exit()` in one case therefore fails the whole group. Run the cases alone with `--filter` to
+  find the one that did it. Put a case that may crash into a group of its own.
+- Reports show how many assertions a case made: `(2 assertions, ...)` on the console, `"assertions": 2` in JSON, and
+  `assertions="2"` in JUnit XML. `prk test` passes the number on. A test without a checked result has no number.
+
+C and C++ hosts can use `prk_call_native_group()` from `proofrunkit/prk_native_group.h`.
+
+### A group runs as a whole
+
+The process is the unit that starts, stops, and times out. The tests are the unit that is reported. This matters when
+something interrupts a group:
+
+- The time left in the test that starts the group is the limit for all its cases. A slow `before_each` in that test
+  shortens it. When it ends, the process is stopped and every test of the group fails, also for cases that had
+  finished: their results were never handed over.
+- `before_each` and `after_each` run in the script around each test, not around the native code. A test that its hook
+  skips or fails is reported that way and without a number of assertions, but its case still runs when a later test
+  starts the group. When no test gets past its hooks, the group never starts.
+- A script runs its tests once, and the group keeps its result for that run. Another `prk` process, such as another
+  entry of `prk test`, never shares it.
+- There is no way to cancel single cases, and `prk` has no cancel command. When `prk` itself is stopped (Ctrl+C, or an
+  entry of `prk test` that runs out of time), its unfinished tests have no result. Windows then ends the isolated
+  process too. On Linux and macOS a case that hangs can stay behind, as with a single call. Give the group a shorter
+  limit than its entry, so that `prk` stops it in time.
+
 ## Trust boundary and limitations
 
 - Fixtures are **trusted test code**. The isolated runner contains a crash, but it is not a sandbox: the
@@ -114,7 +204,9 @@ Every status other than `ok` is a failure, never a pass:
 - Buffer contents are byte strings. In JavaScript, bytes that are not valid text may not round-trip
   exactly through a JavaScript string; prefer ASCII or compare numeric results for binary data.
 - Output the fixture writes to standard output does not disturb the protocol; output written to standard
-  error is not shown.
+  error is not shown. More than about 250 lines on standard output make the call fail as `crash`; for a group, the
+  lines of all its cases count together.
+- A receipt shows that the group ran to its end. It does not protect against a fixture that forges one.
 - Loading a library runs its initialization code (for example `DllMain` or constructors). A crash there is
   reported as `crash`.
 - The Windows x64 code paths (LoadLibraryExW, GetProcAddress) were verified with real C and C++ fixtures on

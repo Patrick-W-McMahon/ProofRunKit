@@ -101,18 +101,23 @@ int prk_read_js_werror_and_timeout(JSContext* context, const PrkJsScript* script
     JS_FreeValue(context, werror);
     JSValue timeout = JS_GetPropertyStr(context, options, "timeoutMs");
     double requested = 0.0;
+    uint64_t requested_ms = 0; /* 0 selects the default. */
     int status = 0;
-    if (!JS_IsUndefined(timeout) &&
-        (!JS_IsNumber(timeout) || JS_ToFloat64(context, &requested, timeout) != 0 || requested < 1 ||
-         requested != (double)(int64_t)requested || requested > (double)PRK_PROCESS_MAX_TIMEOUT_MS)) {
-        JS_ThrowRangeError(context, "%s: timeoutMs must be a positive integer up to one day", api);
-        status = -1;
+    if (!JS_IsUndefined(timeout)) {
+        /* The range comes first: converting NaN, an infinity, or a number that does not fit is undefined. */
+        const int is_in_range = JS_IsNumber(timeout) && JS_ToFloat64(context, &requested, timeout) == 0 &&
+                                requested >= 1.0 && requested <= (double)PRK_PROCESS_MAX_TIMEOUT_MS;
+        requested_ms = is_in_range ? (uint64_t)requested : 0;
+        if (!is_in_range || (double)requested_ms != requested) {
+            JS_ThrowRangeError(context, "%s: timeoutMs must be a positive integer up to one day", api);
+            status = -1;
+        }
     }
     JS_FreeValue(context, timeout);
     const uint64_t now = script->host.read_monotonic_milliseconds != NULL
                              ? script->host.read_monotonic_milliseconds(script->host.host_state)
                              : 0;
-    *out_timeout_ms = prk_cap_script_process_timeout_ms((uint64_t)requested, script->deadline_ms, now);
+    *out_timeout_ms = prk_cap_script_process_timeout_ms(requested_ms, script->deadline_ms, now);
     return status;
 }
 

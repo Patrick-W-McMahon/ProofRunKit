@@ -1,0 +1,11 @@
+// Used by parallel.json: announces itself, then waits for partner_fixture.lua.in.
+prk.addTest('partner.js_meets_lua', () => {
+    prk.expectEqual(globalThis.partnerLanguage, undefined, 'each entry has its own JavaScript context');
+    globalThis.partnerLanguage = 'js';
+    prk.expectExitCode(prk.runProcess({program: '${child}', args: ['report', '${marker}', 'js_is_here', '0']}), 0);
+    for (let round = 0; round < ${rounds}; round += 1) {
+        if (prk.isFilePresent('lua_is_here')) return;
+        prk.runProcess({program: '${child}', args: ['sleep', '20']});
+    }
+    prk.expectTrue(false, 'the Lua entry did not run at the same time');
+});

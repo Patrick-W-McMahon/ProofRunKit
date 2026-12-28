@@ -25,7 +25,7 @@
 /* ------------------------------------------------------------------ helpers */
 
 /** @brief Throws unless the top-level script is loading. @return 1 when allowed. */
-static int prk_require_loading_js_script(JSContext* context, const char* function_name) {
+int prk_require_loading_js_script(JSContext* context, const char* function_name) {
     const PrkJsScript* const script = prk_find_js_script(context);
     if (script->loading_registry == NULL || script->is_running_test) {
         JS_ThrowTypeError(context, "%s can only be called while the script loads, not inside a test", function_name);
@@ -745,6 +745,9 @@ int prk_open_js_test_api(JSContext* context) {
     }
     if (status == 0) {
         status = prk_add_js_native_api(context, prk);
+    }
+    if (status == 0) {
+        status = prk_add_js_group_api(context, prk);
     }
     if (status == 0) {
         status = prk_run_js_prelude(context, prk);

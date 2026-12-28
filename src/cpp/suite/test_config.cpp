@@ -133,6 +133,37 @@ bool read_entry_numbers_and_flags(const JsonValue& object, const std::string& wh
     return read_junit_report_file(object, report != nullptr && report->text == "junit", where, reader, entry);
 }
 
+/** @brief Reads an optional `true` or `false` member. */
+bool read_flag(const JsonValue& object, const char* key, const std::string& where, ConfigReader& reader,
+               bool& out_flag) {
+    const JsonValue* flag = object.find_member(key);
+    if (flag != nullptr && flag->kind != JsonValue::Kind::Boolean) {
+        return reader.fail(where + "." + key, "expected true or false");
+    }
+    out_flag = flag != nullptr && flag->boolean;
+    return true;
+}
+
+/** @brief Reads `parallel`, `shares_cwd`, and `resources`; the last two mean nothing without the first. */
+bool read_parallel_settings(const JsonValue& object, const std::string& where, ConfigReader& reader,
+                            TestEntry& entry) {
+    if (!read_flag(object, "parallel", where, reader, entry.is_parallel) ||
+        !read_flag(object, "shares_cwd", where, reader, entry.is_cwd_shared)) {
+        return false;
+    }
+    const JsonValue* resources = object.find_member("resources");
+    if (resources != nullptr && !read_string_list(*resources, where + ".resources", reader, entry.resources)) {
+        return false;
+    }
+    if (!std::all_of(entry.resources.begin(), entry.resources.end(), is_valid_test_entry_name)) {
+        return reader.fail(where + ".resources", "expected names of letters, digits, '_', '-', or '.'");
+    }
+    if (!entry.is_parallel && (entry.is_cwd_shared || resources != nullptr)) {
+        return reader.fail(where + (resources != nullptr ? ".resources" : ".shares_cwd"), "needs \"parallel\": true");
+    }
+    return true;
+}
+
 /** @brief Validates file expectations without doing IO. */
 bool read_expected_files(const JsonValue& list, const std::string& where, ConfigReader& reader,
                          std::vector<ExpectedFile>& output) {
@@ -182,7 +213,8 @@ bool read_entry(const JsonValue& object, const std::string& where, ConfigReader&
         "template",      "report",        "expect_output",    "reject_output",
         "skip_unless",   "description",   "make_dirs",        "expect_stdout",
         "expect_stderr", "reject_stdout", "reject_stderr",    "expect_files",
-        "clean_dirs",    "report_file"};
+        "clean_dirs",    "report_file",   "parallel",         "shares_cwd",
+        "resources"};
     if (object.kind != JsonValue::Kind::Object) {
         return reader.fail(where, "expected an object");
     }
@@ -237,7 +269,8 @@ bool read_entry(const JsonValue& object, const std::string& where, ConfigReader&
             *target = value->text;
         }
     }
-    return read_entry_numbers_and_flags(object, at, reader, entry);
+    return read_entry_numbers_and_flags(object, at, reader, entry) &&
+           read_parallel_settings(object, at, reader, entry);
 }
 
 /** @brief Reads the list @p key (`setup` or `tests`) into @p out_entries; names must be unique overall. */
@@ -255,6 +288,9 @@ bool read_entries(const JsonValue& root, std::string_view key, ConfigReader& rea
         const std::string where = std::string(key) + "[" + std::to_string(index) + "]";
         if (!read_entry(list->items[index], where, reader, entry)) {
             return false;
+        }
+        if (entry.is_parallel && key == "setup") {
+            return reader.fail(where + " (" + entry.name + ").parallel", "setup steps always run one at a time");
         }
         if (!names.insert(entry.name).second) {
             return reader.fail(where, "duplicate entry name '" + entry.name + "'");

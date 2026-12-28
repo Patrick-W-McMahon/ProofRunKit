@@ -8,6 +8,7 @@
 #ifndef PROOFRUNKIT_PRK_JS_INTERNAL_H
 #define PROOFRUNKIT_PRK_JS_INTERNAL_H
 
+#include "prk_script_group.h"
 #include "prk_test_plan.h"
 #include "proofrunkit/prk_c_driver.h"
 #include "proofrunkit/prk_js.h"
@@ -42,6 +43,7 @@ struct PrkJsScript {
     JSValue* functions;            /**< Function slots; PrkScriptFunction is an index. */
     size_t function_count;         /**< Used slots. */
     size_t function_capacity;      /**< Allocated slots. */
+    PrkScriptGroup* native_groups; /**< Groups of prk.addNativeGroup(). */
 };
 
 /**
@@ -157,5 +159,17 @@ int prk_add_js_assemble_api(JSContext* context, JSValueConst prk);
  * @return 0, or -1 with an exception pending.
  */
 int prk_add_js_native_api(JSContext* context, JSValueConst prk);
+
+/**
+ * @brief Adds prk.addNativeGroup to the prk object.
+ * @param context Context. @param prk Object to extend. @return 0, or -1 with an exception pending.
+ */
+int prk_add_js_group_api(JSContext* context, JSValueConst prk);
+
+/**
+ * @brief Checks that the top-level script is loading.
+ * @param context Context. @param function_name Name for the error. @return 1, or 0 with an exception pending.
+ */
+int prk_require_loading_js_script(JSContext* context, const char* function_name);
 
 #endif /* PROOFRUNKIT_PRK_JS_INTERNAL_H */

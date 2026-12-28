@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "proofrunkit/prk_native_fixture.h"
+#include "proofrunkit/prk_native_group.h"
 
 /** @brief Protocol header line. */
 #define PRK_NATIVE_PROTOCOL_HEADER "PRKNF1"
@@ -51,5 +52,16 @@ void prk_execute_native_fixture_call(const char* library, const char* export_nam
 /** @brief Calls the symbol with the declared signature. @return 0, or -1 when the signature form is not dispatched. */
 int prk_invoke_native_function(void* symbol, const PrkNativeSignature* signature, const PrkNativeArgument* arguments,
                                PrkNativeCallResult* out_result);
+
+/**
+ * @brief Checks a group receipt (prk_group.h) against the request, line by line and to the last byte.
+ * @param text Receipt buffer. @param length Its size; the rest after the receipt must be NUL.
+ * @param case_names Requested cases. @param case_count Entries, also in @p out_cases (zeroed by the caller).
+ * @param out_cases Receives the results; only meaningful when this returns NULL. @param out_listed_count Listed cases.
+ * @return NULL when the receipt is complete, else a static reason. Pure function.
+ */
+const char* prk_read_native_group_receipt(const char* text, size_t length, const char* const* case_names,
+                                          size_t case_count, PrkNativeGroupCaseResult* out_cases,
+                                          size_t* out_listed_count);
 
 #endif /* PROOFRUNKIT_PRK_NATIVE_INTERNAL_H */
